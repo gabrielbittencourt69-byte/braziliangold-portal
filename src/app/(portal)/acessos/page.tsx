@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, Eye, EyeOff, KeyRound, Lock, LockOpen, Plus, Shuffle, Trash2 } from "lucide-react";
+import { Copy, Eye, EyeOff, KeyRound, Lock, LockOpen, Plus, Shuffle, Trash2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase/client";
@@ -71,6 +71,7 @@ const api = {
   block: (id: string, block: boolean) => rpc("access_block", { p_id: id, p_block: block }),
   password: (id: string, password: string) => rpc("access_set_password", { p_id: id, p_password: password }),
   current: (id: string) => rpc<string | null>("access_get_password", { p_id: id }),
+  remove: (id: string) => rpc("access_delete", { p_id: id }),
 };
 
 /** O login é o que vem antes do "@" do e-mail interno. */
@@ -121,8 +122,10 @@ function Acessos() {
   const { db, me, mode } = useStore();
   const remote = mode !== "local";
   const [list, setList] = useState<Access[] | null>(null);
-  const [creating, setCreating] = useState(false);
+  // false = fechado; "agency" ou id do cliente = abre já com a empresa escolhida.
+  const [creating, setCreating] = useState<false | { role: Role; clientId?: string }>(false);
   const [changing, setChanging] = useState<Access | null>(null);
+  const [deleting, setDeleting] = useState<Access | null>(null);
   const [removing, setRemoving] = useState<Client | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const loading = remote && list === null;
@@ -188,7 +191,7 @@ function Acessos() {
         title="Acessos"
         subtitle="Você cria o usuário e a senha de cada pessoa. Ninguém se cadastra sozinho e nenhum e-mail é enviado."
         actions={
-          <Button size="sm" variant="primary" onClick={() => setCreating(true)} disabled={!remote}>
+          <Button size="sm" variant="primary" onClick={() => setCreating({ role: "client" })} disabled={!remote}>
             <Plus /> Novo acesso
           </Button>
         }
@@ -209,19 +212,37 @@ function Acessos() {
               key={g.key}
               title={`${g.title} · ${g.people.length}`}
               action={
-                g.client && (
-                  <button
-                    type="button"
-                    onClick={() => setRemoving(g.client!)}
-                    className="inline-flex items-center gap-1.5 text-[12.5px] text-label-3 transition-colors hover:text-danger"
-                  >
-                    <Trash2 className="size-3.5" /> Remover cliente
-                  </button>
-                )
+                <span className="flex items-center gap-4">
+                  {remote && (
+                    <button
+                      type="button"
+                      onClick={() => setCreating(g.client ? { role: "client", clientId: g.client.id } : { role: "agency" })}
+                      className="inline-flex items-center gap-1.5 text-[12.5px] font-medium text-label-2 transition-colors hover:text-label"
+                    >
+                      <UserPlus className="size-3.5" /> Adicionar pessoa
+                    </button>
+                  )}
+                  {g.client && (
+                    <button
+                      type="button"
+                      onClick={() => setRemoving(g.client!)}
+                      className="inline-flex items-center gap-1.5 text-[12.5px] text-label-3 transition-colors hover:text-danger"
+                    >
+                      <Trash2 className="size-3.5" /> Remover cliente
+                    </button>
+                  )}
+                </span>
               }
             >
               {g.people.length === 0 ? (
-                <p className="px-1 py-4 text-[14px] text-label-3">Ninguém com acesso ainda.</p>
+                <div className="flex items-center justify-between gap-4 px-1 py-4">
+                  <p className="text-[14px] text-label-3">Ninguém com acesso ainda.</p>
+                  {remote && (
+                    <Button size="sm" variant="secondary" onClick={() => setCreating(g.client ? { role: "client", clientId: g.client.id } : { role: "agency" })}>
+                      <UserPlus /> Adicionar a primeira pessoa
+                    </Button>
+                  )}
+                </div>
               ) : (
                 g.people.map((p) => (
                   <div key={p.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 border-hairline px-1 py-3.5 [&:not(:last-child)]:border-b">
@@ -271,6 +292,11 @@ function Acessos() {
                             )}
                           </Button>
                         )}
+                        {p.id !== me?.id && (
+                          <Button size="sm" variant="plain" title={`Excluir o acesso de ${p.name}`} onClick={() => setDeleting(p)} className="hover:text-danger">
+                            <Trash2 /> Excluir
+                          </Button>
+                        )}
                       </div>
                     )}
                   </div>
@@ -282,7 +308,9 @@ function Acessos() {
       )}
 
       <NewAccess
-        open={creating}
+        key={creating ? `${creating.role}-${creating.clientId ?? ""}` : "fechado"}
+        open={!!creating}
+        preset={creating || undefined}
         onClose={() => setCreating(false)}
         onCreated={async (p) => {
           setCreating(false);
@@ -291,6 +319,15 @@ function Acessos() {
         }}
       />
       <ChangePassword person={changing} onClose={() => setChanging(null)} />
+      <DeleteAccess
+        person={deleting}
+        brand={deleting ? brandOf(deleting) : undefined}
+        onClose={() => setDeleting(null)}
+        onDeleted={async () => {
+          setDeleting(null);
+          await load();
+        }}
+      />
       <RemoveClient
         client={removing}
         onClose={() => {
@@ -314,23 +351,68 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
   );
 }
 
+/** Excluir acesso: a pessoa deixa de entrar e some da lista. O conteúdo do cliente continua. */
+function DeleteAccess({ person, brand, onClose, onDeleted }: { person: Access | null; brand?: string; onClose: () => void; onDeleted: () => void }) {
+  const [busy, setBusy] = useState(false);
+  if (!person) return null;
+  const confirm = async () => {
+    setBusy(true);
+    try {
+      await api.remove(person.id);
+      toast.success(`Acesso de ${person.name} excluído.`);
+      onDeleted();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível excluir.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Modal
+      open
+      onClose={onClose}
+      title={`Excluir acesso · ${person.name}`}
+      size="sm"
+      footer={
+        <>
+          <Button variant="plain" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button variant="danger" onClick={confirm} disabled={busy}>
+            <Trash2 /> {busy ? "Excluindo…" : "Excluir acesso"}
+          </Button>
+        </>
+      }
+    >
+      <p className="text-[14.5px] leading-relaxed text-label-2">
+        <strong className="text-label">{person.name}</strong> (usuário <span className="font-mono text-label">{usernameOf(person.email)}</span>) não vai mais conseguir entrar
+        {brand ? ` na área da ${brand}` : ""}. Os posts, aprovações e comentários continuam.
+      </p>
+      <p className="mt-3 text-[13px] text-label-3">Se for só por um tempo, prefira Bloquear: dá para liberar depois.</p>
+    </Modal>
+  );
+}
+
 function NewAccess({
   open,
+  preset,
   onClose,
   onCreated,
 }: {
   open: boolean;
+  preset?: { role: Role; clientId?: string };
   onClose: () => void;
   onCreated: (p: { name: string; username: string; password: string; role: Role; clientId?: string }) => void;
 }) {
   const { db, client } = useStore();
-  const [role, setRole] = useState<Role>("client");
+  const [role, setRole] = useState<Role>(preset?.role ?? "client");
   const [name, setName] = useState("");
   const [username, setUsername] = useState("");
   const [usernameTouched, setUsernameTouched] = useState(false);
   const [password, setPassword] = useState(randomPassword);
   const [title, setTitle] = useState("");
-  const [clientId, setClientId] = useState(client?.id ?? db.clients[0]?.id ?? "");
+  const [clientId, setClientId] = useState(preset?.clientId ?? client?.id ?? db.clients[0]?.id ?? "");
+  const fixedBrand = preset?.role === "client" && preset.clientId ? db.clients.find((c) => c.id === preset.clientId)?.name : undefined;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -363,7 +445,7 @@ function NewAccess({
     <Modal
       open={open}
       onClose={onClose}
-      title="Novo acesso"
+      title={fixedBrand ? `Novo acesso · ${fixedBrand}` : preset?.role === "agency" && preset ? "Novo acesso · Agência" : "Novo acesso"}
       size="sm"
       footer={
         <>
@@ -377,15 +459,17 @@ function NewAccess({
       }
     >
       <form id="novo-acesso" onSubmit={submit} className="space-y-5">
-        <Segmented
-          options={[
-            { value: "client", label: "Cliente" },
-            { value: "agency", label: "Equipe da agência" },
-          ]}
-          value={role}
-          onChange={setRole}
-        />
-        {role === "client" && (
+        {!fixedBrand && (
+          <Segmented
+            options={[
+              { value: "client", label: "Cliente" },
+              { value: "agency", label: "Equipe da agência" },
+            ]}
+            value={role}
+            onChange={setRole}
+          />
+        )}
+        {role === "client" && !fixedBrand && (
           <Field label="Cliente">
             <select className={inputCls} value={clientId} onChange={(e) => setClientId(e.target.value)}>
               {db.clients.map((c) => (
@@ -436,7 +520,7 @@ function NewAccess({
             {error}
           </p>
         )}
-        <p className="text-[12.5px] text-label-3">Ao criar, site, usuário e senha são copiados para você mandar à pessoa. A senha não fica visível depois.</p>
+        <p className="text-[12.5px] text-label-3">Ao criar, site, usuário e senha são copiados para você mandar à pessoa. Depois a senha fica em Senha, para ver ou trocar.</p>
       </form>
     </Modal>
   );
