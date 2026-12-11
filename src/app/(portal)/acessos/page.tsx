@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, KeyRound, Lock, LockOpen, Plus, Shuffle, Trash2 } from "lucide-react";
+import { Copy, Eye, EyeOff, KeyRound, Lock, LockOpen, Plus, Shuffle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase/client";
@@ -70,6 +70,7 @@ const api = {
     rpc("access_create", { p_username: p.username, p_password: p.password, p_name: p.name, p_role: p.role, p_client: p.clientId ?? null, p_title: p.title }),
   block: (id: string, block: boolean) => rpc("access_block", { p_id: id, p_block: block }),
   password: (id: string, password: string) => rpc("access_set_password", { p_id: id, p_password: password }),
+  current: (id: string) => rpc<string | null>("access_get_password", { p_id: id }),
 };
 
 /** O login é o que vem antes do "@" do e-mail interno. */
@@ -441,22 +442,40 @@ function NewAccess({
   );
 }
 
+/** Senha de uma pessoa: mostra a atual (guardada no cofre) e permite trocar. */
 function ChangePassword({ person, onClose }: { person: Access | null; onClose: () => void }) {
+  if (!person) return null;
+  return <PasswordPanel key={person.id} person={person} onClose={onClose} />;
+}
+
+function PasswordPanel({ person, onClose }: { person: Access; onClose: () => void }) {
   const { db } = useStore();
+  // undefined = carregando; null = não guardada (acesso criado antes do cofre).
+  const [current, setCurrent] = useState<string | null | undefined>(undefined);
+  const [show, setShow] = useState(false);
   const [password, setPassword] = useState(randomPassword);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const brand = person.role === "client" ? db.clients.find((c) => c.id === person.clientId)?.name : undefined;
+
+  useEffect(() => {
+    let alive = true;
+    api.current(person.id).then(
+      (v) => alive && setCurrent(v),
+      () => alive && setCurrent(null)
+    );
+    return () => {
+      alive = false;
+    };
+  }, [person.id]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!person) return;
     setError("");
     setBusy(true);
     try {
       await api.password(person.id, password);
-      const brand = person.role === "client" ? db.clients.find((c) => c.id === person.clientId)?.name : undefined;
       await copy(accessText(window.location.origin, { name: person.name, username: usernameOf(person.email), password, brand }), `Senha de ${person.name} trocada e copiada.`);
-      setPassword(randomPassword());
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível trocar.");
@@ -467,14 +486,14 @@ function ChangePassword({ person, onClose }: { person: Access | null; onClose: (
 
   return (
     <Modal
-      open={!!person}
+      open
       onClose={onClose}
-      title={person ? `Nova senha · ${person.name}` : "Nova senha"}
+      title={`Senha · ${person.name}`}
       size="sm"
       footer={
         <>
           <Button variant="plain" onClick={onClose}>
-            Cancelar
+            Fechar
           </Button>
           <Button variant="primary" type="submit" form="nova-senha" disabled={busy}>
             {busy ? "Salvando…" : "Trocar senha"}
@@ -482,16 +501,46 @@ function ChangePassword({ person, onClose }: { person: Access | null; onClose: (
         </>
       }
     >
-      <form id="nova-senha" onSubmit={submit} className="space-y-5">
-        <Field label="Nova senha" hint="A senha antiga deixa de funcionar na hora.">
-          <PasswordInput value={password} onChange={setPassword} />
-        </Field>
-        {error && (
-          <p className="text-[13.5px] text-danger" role="alert">
-            {error}
-          </p>
-        )}
-      </form>
+      <div className="space-y-6">
+        <div>
+          <p className="mb-2 text-[11px] font-semibold tracking-[0.1em] text-label-2 uppercase">Senha atual</p>
+          {current === undefined ? (
+            <p className="text-[14px] text-label-3">Carregando…</p>
+          ) : current === null ? (
+            <p className="text-[13.5px] leading-relaxed text-label-2">
+              Não registrada: este acesso foi criado antes de o The Frame guardar senhas. Defina uma nova abaixo e ela passa a aparecer aqui.
+            </p>
+          ) : (
+            <div className="flex items-center gap-2">
+              <span className="flex h-10 min-w-0 flex-1 items-center rounded-[4px] px-3.5 font-mono text-[15px] ring-1 ring-hairline ring-inset">
+                {show ? current : "•".repeat(Math.min(current.length, 16))}
+              </span>
+              <Button type="button" variant="secondary" onClick={() => setShow((s) => !s)} aria-label={show ? "Esconder senha" : "Mostrar senha"}>
+                {show ? <EyeOff /> : <Eye />} {show ? "Esconder" : "Ver"}
+              </Button>
+              <Button
+                type="button"
+                variant="plain"
+                aria-label="Copiar dados de acesso"
+                onClick={() => copy(accessText(window.location.origin, { name: person.name, username: usernameOf(person.email), password: current, brand }), "Site, usuário e senha copiados.")}
+              >
+                <Copy />
+              </Button>
+            </div>
+          )}
+        </div>
+        <div className="h-px bg-hairline" />
+        <form id="nova-senha" onSubmit={submit} className="space-y-5">
+          <Field label="Trocar por uma nova" hint="A senha antiga deixa de funcionar na hora. Use Gerar para uma senha forte.">
+            <PasswordInput value={password} onChange={setPassword} />
+          </Field>
+          {error && (
+            <p className="text-[13.5px] text-danger" role="alert">
+              {error}
+            </p>
+          )}
+        </form>
+      </div>
     </Modal>
   );
 }
