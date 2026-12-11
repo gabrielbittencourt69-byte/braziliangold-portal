@@ -11,6 +11,7 @@ import { Chip, Countdown, Empty, Group, Media, MetricTile, StatusDot } from "@/c
 import { latest, PostRow, PostThumb } from "@/components/post";
 import { cn } from "@/lib/utils";
 import { Logotype } from "@/components/logotype";
+import { tabBlocked } from "@/lib/nav";
 import type { Post } from "@/lib/types";
 
 function greeting(h: number) {
@@ -76,7 +77,32 @@ export default function InicioPage() {
   const month = new Date(now).getMonth();
   const scheduled = posts.filter((p) => p.status === "agendado").length;
   const published = posts.filter((p) => p.status === "publicado" && new Date(p.date).getMonth() === month).length;
-  const featured = pending[0];
+  // Seções que a agência ainda não liberou para o cliente somem do Início (a agência vê tudo).
+  const can = (href: string) => isAgency || !tabBlocked(client.blockedTabs, href);
+  const canApprove = can("/aprovacoes");
+  const featured = canApprove ? pending[0] : undefined;
+  const tiles = [
+    canApprove && (
+      <MetricTile
+        key="aprovar"
+        href="/aprovacoes"
+        label={isAgency ? "Com o cliente" : "Para aprovar"}
+        value={pending.length}
+        chip={overdue.length ? <Chip tone="danger">{overdue.length} vencido{overdue.length > 1 ? "s" : ""}</Chip> : undefined}
+      />
+    ),
+    canApprove && <MetricTile key="ajustes" href="/aprovacoes" label="Ajustes" value={ajustes.length} />,
+    can("/calendario") && <MetricTile key="agendados" href="/calendario" label="Agendados" value={scheduled} />,
+    can("/criativos") && <MetricTile key="publicados" href="/criativos" label="Publicados" value={published} unit="no mês" />,
+  ].filter(Boolean);
+  const postHref = (p: Post) =>
+    (p.status === "aguardando" || p.status === "ajuste") && canApprove
+      ? `/aprovacoes/${p.id}`
+      : can("/criativos")
+        ? `/criativos?post=${p.id}`
+        : canApprove
+          ? `/aprovacoes/${p.id}`
+          : null;
 
   return (
     <>
@@ -87,7 +113,7 @@ export default function InicioPage() {
       </div>
       <h1 className="title-xl mb-10 max-w-[22ch] sm:mb-14">
         {greeting(new Date(now).getHours())}, {me.name.split(" ")[0]}.{" "}
-        <span className="text-label-3">
+        <span className={cn("text-label-3", !canApprove && "hidden")}>
           {pending.length === 0
             ? "Nada esperando aprovação."
             : isAgency
@@ -107,21 +133,11 @@ export default function InicioPage() {
       )}
 
       {/* Dados do mês */}
-      <div className="mt-12 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4 lg:gap-x-10">
-        <MetricTile
-          href="/aprovacoes"
-          label={isAgency ? "Com o cliente" : "Para aprovar"}
-          value={pending.length}
-          chip={overdue.length ? <Chip tone="danger">{overdue.length} vencido{overdue.length > 1 ? "s" : ""}</Chip> : undefined}
-        />
-        <MetricTile href="/aprovacoes" label="Ajustes" value={ajustes.length} />
-        <MetricTile href="/calendario" label="Agendados" value={scheduled} />
-        <MetricTile href="/criativos" label="Publicados" value={published} unit="no mês" />
-      </div>
+      {tiles.length > 0 && <div className="mt-12 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4 lg:gap-x-10">{tiles}</div>}
 
       {/* Fila, entregas e avisos */}
-      <div className="mt-16 grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-14">
-        <div className="min-w-0 space-y-12">
+      <div className={cn("mt-16 grid gap-12 lg:gap-14", canApprove && "lg:grid-cols-[minmax(0,1fr)_320px]")}>
+        <div className={cn("min-w-0 space-y-12", !canApprove && "hidden")}>
           <Group
             title={isAgency ? "Esperando o cliente" : "Precisa da sua aprovação"}
             action={
@@ -148,7 +164,7 @@ export default function InicioPage() {
           )}
         </div>
 
-        <div className="space-y-12">
+        <div className={cn("space-y-12", !canApprove && "grid gap-12 space-y-0 sm:grid-cols-2")}>
           <section>
             <h2 className="dot-label mb-5">Entregas de {fmt.month(new Date(now)).split(" ")[0]}</h2>
             <p className="num-xl text-[56px]">
@@ -191,7 +207,7 @@ export default function InicioPage() {
       </div>
 
       {/* Linha do tempo da semana */}
-      <section className="mt-20">
+      <section className={cn("mt-20", !can("/calendario") && "hidden")}>
         <div className="mb-8 flex items-center justify-between">
           <p className="micro">02 — Próximos 7 dias</p>
           <Link href="/calendario" className="micro hover:!text-label">
@@ -209,15 +225,25 @@ export default function InicioPage() {
               </p>
               <div className="mt-4 space-y-4 pl-3">
                 {dayPosts.length === 0 && <p className="text-[12px] text-label-3">—</p>}
-                {dayPosts.map((p) => (
-                  <Link key={p.id} href={p.status === "aguardando" || p.status === "ajuste" ? `/aprovacoes/${p.id}` : `/criativos?post=${p.id}`} className="block">
-                    <PostThumb post={p} className="aspect-[4/5] w-full transition-opacity hover:opacity-80" />
-                    <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-label-2">
-                      <StatusDot status={p.status} className="size-1.5" />
-                      <span className="truncate tabular-nums">{fmt.time(p.date)}</span>
-                    </p>
-                  </Link>
-                ))}
+                {dayPosts.map((p) => {
+                  const href = postHref(p);
+                  const body = (
+                    <>
+                      <PostThumb post={p} className="aspect-[4/5] w-full transition-opacity hover:opacity-80" />
+                      <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-label-2">
+                        <StatusDot status={p.status} className="size-1.5" />
+                        <span className="truncate tabular-nums">{fmt.time(p.date)}</span>
+                      </p>
+                    </>
+                  );
+                  return href ? (
+                    <Link key={p.id} href={href} className="block">
+                      {body}
+                    </Link>
+                  ) : (
+                    <div key={p.id}>{body}</div>
+                  );
+                })}
               </div>
             </div>
           ))}
