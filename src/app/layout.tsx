@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Hanken_Grotesk } from "next/font/google";
 import { ThemeProvider } from "next-themes";
-import { CursorRing } from "@/components/cursor-ring";
 import { Toaster } from "@/components/ui/sonner";
 import { StoreProvider } from "@/lib/store";
 import "./globals.css";
@@ -32,7 +31,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <StoreProvider>{children}</StoreProvider>
           <Toaster position="top-center" />
         </ThemeProvider>
-        <CursorRing />
       </body>
     </html>
   );
