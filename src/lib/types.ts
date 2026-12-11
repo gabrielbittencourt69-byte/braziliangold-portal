@@ -42,6 +42,8 @@ export interface Client {
   aiLimit?: number;
   /** ImageFrame liberado para as pessoas do cliente (a agência pode bloquear). */
   aiEnabled?: boolean;
+  /** Abas do portal bloqueadas para o cliente (ex.: "/calendario"). Vazio = tudo liberado. */
+  blockedTabs?: string[];
 }
 
 export type CreationSize = "1024x1024" | "1024x1536" | "1536x1024";

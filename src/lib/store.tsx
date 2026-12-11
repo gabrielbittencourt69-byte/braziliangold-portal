@@ -144,6 +144,8 @@ interface Ctx {
   requestCreation: (c: Pick<Creation, "threadId" | "prompt" | "size" | "baseSrc" | "styleSrc" | "logoSrc" | "parentId" | "sourceKind" | "sourceId">) => void;
   /** Agência: libera/bloqueia o ImageFrame de um cliente e define o limite mensal. */
   setImageFrame: (clientId: string, opts: { enabled: boolean; limit: number }) => void;
+  /** Agência: quais abas do portal ficam bloqueadas para o cliente. */
+  setBlockedTabs: (clientId: string, tabs: string[]) => void;
   /** Agência: devolve para a fila um pedido que falhou ou travou. */
   retryCreation: (id: string) => void;
   /** Quem enviou apaga a própria imagem; a agência apaga qualquer uma. */
@@ -932,6 +934,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [guard, commit]
   );
 
+  const setBlockedTabs: Ctx["setBlockedTabs"] = useCallback(
+    (clientId, tabs) => {
+      guard("clients.all");
+      const clean = [...new Set(tabs.filter((t) => /^\/[a-z]+$/.test(t)))].sort();
+      commit((d) => ({ ...d, clients: d.clients.map((x) => (x.id === clientId ? { ...x, blockedTabs: clean } : x)) }));
+    },
+    [guard, commit]
+  );
+
   const retryCreation: Ctx["retryCreation"] = useCallback(
     (id) => {
       const c = dbRef.current?.creations.find((x) => x.id === id);
@@ -1169,6 +1180,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         removeIdea,
         requestCreation,
         setImageFrame,
+        setBlockedTabs,
         retryCreation,
         removeCreation,
         refresh: reload,

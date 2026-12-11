@@ -6,13 +6,13 @@ import { EntryLoader } from "@/components/route-loader";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, Check, ChevronsUpDown, LayoutGrid, LogOut, Monitor, Moon, MoreHorizontal, RotateCcw, Sun, Link2 } from "lucide-react";
+import { Bell, Check, ChevronsUpDown, LayoutGrid, Lock, LogOut, Monitor, Moon, MoreHorizontal, RotateCcw, Sun, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, USERNAME_DOMAIN } from "@/lib/utils";
 import { Logotype } from "@/components/logotype";
 import { ClientForm } from "@/components/client-form";
 import { CursorRing } from "@/components/cursor-ring";
-import { NAV, TAB_BAR, type NavItem } from "@/lib/nav";
+import { ALWAYS_OPEN, NAV, TAB_BAR, tabBlocked, type NavItem } from "@/lib/nav";
 import { useStore } from "@/lib/store";
 import { relative } from "@/lib/dates";
 import { Avatar, Empty, IconButton, Modal } from "./kit";
@@ -146,7 +146,7 @@ function ClientSwitcher() {
 }
 
 /** Item do menu como palavra: ativo em destaque, demais em cinza ("Início. Calendário."). */
-function NavLink({ item, active, count, large }: { item: NavItem; active: boolean; count: number; large?: boolean }) {
+function NavLink({ item, active, count, large, locked }: { item: NavItem; active: boolean; count: number; large?: boolean; locked?: boolean }) {
   return (
     <Link
       href={item.href}
@@ -162,6 +162,8 @@ function NavLink({ item, active, count, large }: { item: NavItem; active: boolea
         <span className={cn(active ? "text-[var(--brand-accent)]" : "text-transparent group-hover:text-label-3")}>.</span>
       </span>
       {count > 0 && <sup className="text-[11px] font-medium text-label tabular-nums">{count}</sup>}
+      {/* Só a agência vê: aba bloqueada para o cliente selecionado. */}
+      {locked && <Lock className="size-3 shrink-0 self-center text-label-3" aria-label="Bloqueada para o cliente" />}
       {item.phase && <span className="micro ml-auto !text-[9px] !text-label-3">Em breve</span>}
     </Link>
   );
@@ -334,13 +336,21 @@ export function AppShell({ children }: { children: ReactNode }) {
   // Mesmo menu para os dois lados, com o nome de cada lado (Pedido no cliente, Pedidos na agência).
   const nav = NAV.map((i) => (isAgency && i.agencyLabel ? { ...i, label: i.agencyLabel } : i));
   const countFor = (i: NavItem) => (i.badge === "approvals" ? pending : i.badge === "requests" && isAgency ? newRequests : 0);
-  const items = nav.filter((i) => isAgency || !i.agencyOnly);
+  // Abas que a agência ainda não liberou para este cliente: somem do menu do cliente;
+  // a agência continua vendo tudo, com um cadeado nas bloqueadas.
+  const blocked = client.blockedTabs ?? [];
+  const isLocked = (href: string) => tabBlocked(blocked, href);
+  const items = nav.filter((i) => (isAgency ? true : !i.agencyOnly && !isLocked(i.href)));
   const main = items.filter((i) => !i.agencyOnly && !i.phase);
   const soon = items.filter((i) => !i.agencyOnly && i.phase);
   const agency = items.filter((i) => i.agencyOnly);
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
-  const tabs = TAB_BAR[me.role].map((h) => nav.find((n) => n.href === h)!);
+  // Barra do celular: as abas fixas que estiverem liberadas, completadas com outras liberadas.
+  const preferred = TAB_BAR[me.role].map((h) => items.find((n) => n.href === h)).filter((n): n is NavItem => !!n);
+  const tabs = [...preferred, ...items.filter((n) => !n.agencyOnly && !n.phase && !preferred.includes(n))].slice(0, 4);
+  const tabHrefs = tabs.map((t) => t.href);
   const current = nav.find((n) => isActive(n.href));
+  const lockedHere = !isAgency && isLocked(pathname);
 
   return (
     <div style={{ ["--brand" as string]: client.brandColor, ["--brand-accent" as string]: client.accentColor ?? client.brandColor }} className="min-h-dvh">
@@ -353,15 +363,17 @@ export function AppShell({ children }: { children: ReactNode }) {
           <div>
             <p className="micro mb-3">01 — The Frame</p>
             {main.map((i) => (
-              <NavLink key={i.href} item={i} active={isActive(i.href)} count={countFor(i)} large />
+              <NavLink key={i.href} item={i} active={isActive(i.href)} count={countFor(i)} large locked={isAgency && isLocked(i.href)} />
             ))}
           </div>
-          <div>
-            <p className="micro mb-2.5">02 — Inteligência e gestão</p>
-            {soon.map((i) => (
-              <NavLink key={i.href} item={i} active={isActive(i.href)} count={countFor(i)} />
-            ))}
-          </div>
+          {soon.length > 0 && (
+            <div>
+              <p className="micro mb-2.5">02 — Inteligência e gestão</p>
+              {soon.map((i) => (
+                <NavLink key={i.href} item={i} active={isActive(i.href)} count={countFor(i)} locked={isAgency && isLocked(i.href)} />
+              ))}
+            </div>
+          )}
           {isAgency && (
             <div>
               <p className="micro mb-2.5">03 — Agência</p>
@@ -403,12 +415,27 @@ export function AppShell({ children }: { children: ReactNode }) {
       <CursorRing />
 
       <main className="lg:ml-[252px]">
-        <div className="mx-auto max-w-[1280px] px-4 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-10 lg:pb-16">{children}</div>
+        <div className="mx-auto max-w-[1280px] px-4 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-10 lg:pb-16">
+          {lockedHere ? (
+            <Empty
+              icon={<Lock className="size-6" />}
+              title="Esta seção ainda não foi liberada"
+              text={`A agência vai liberar ${current?.label ?? "esta seção"} para ${client.name} em breve.`}
+              action={
+                <Link href={ALWAYS_OPEN} className="text-[14px] font-medium text-label underline underline-offset-4">
+                  Voltar ao início
+                </Link>
+              }
+            />
+          ) : (
+            children
+          )}
+        </div>
       </main>
 
       {/* Barra de abas (celular) */}
       <nav className="glass fixed inset-x-0 bottom-0 z-30 border-t border-hairline pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Abas">
-        <div className="mx-auto grid max-w-lg grid-cols-5">
+        <div className="mx-auto grid max-w-lg" style={{ gridTemplateColumns: `repeat(${tabs.length + 1}, minmax(0, 1fr))` }}>
           {tabs.map((t) => {
             const active = isActive(t.href);
             const Icon = t.icon;
@@ -434,7 +461,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Menu em palavras grandes, como o menu do celular da referência. */}
         <div className="pb-4">
           {items
-            .filter((i) => !TAB_BAR[me.role].includes(i.href))
+            .filter((i) => !tabHrefs.includes(i.href))
             .map((i) => (
               <Link
                 key={i.href}

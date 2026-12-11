@@ -55,6 +55,17 @@ export const NAV: NavItem[] = [
   { href: "/integracoes", label: "Integrações", icon: PlugZap, agencyOnly: true, phase: 3 },
 ];
 
+/** Início é a porta de entrada do cliente: fica sempre liberado. */
+export const ALWAYS_OPEN = "/inicio";
+
+/** Abas do cliente que a agência pode liberar ou bloquear. */
+export const CLIENT_TABS = NAV.filter((i) => !i.agencyOnly && i.href !== ALWAYS_OPEN);
+
+/** Aba (ou subpágina dela, ex.: /aprovacoes/p3) bloqueada para este cliente? */
+export function tabBlocked(blocked: string[] | undefined, pathname: string) {
+  return !!blocked?.some((h) => pathname === h || pathname.startsWith(h + "/"));
+}
+
 export const TAB_BAR = {
   client: ["/inicio", "/calendario", "/aprovacoes", "/moldura"],
   agency: ["/inicio", "/calendario", "/aprovacoes", "/producao"],

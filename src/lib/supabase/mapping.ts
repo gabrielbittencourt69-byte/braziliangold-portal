@@ -66,6 +66,7 @@ export const MAPPERS: { [K in TableKey]: Mapper<K> } = {
       scope: c.scope,
       ...(c.aiLimit != null ? { ai_monthly_limit: c.aiLimit } : {}),
       ...(c.aiEnabled != null ? { ai_enabled: c.aiEnabled } : {}),
+      ...(c.blockedTabs != null ? { blocked_tabs: c.blockedTabs } : {}),
     }),
     fromRow: (r) => ({
       id: String(r.id),
@@ -83,6 +84,7 @@ export const MAPPERS: { [K in TableKey]: Mapper<K> } = {
       scope: r.scope as Client["scope"],
       aiLimit: r.ai_monthly_limit == null ? undefined : Number(r.ai_monthly_limit),
       aiEnabled: r.ai_enabled == null ? undefined : Boolean(r.ai_enabled),
+      blockedTabs: Array.isArray(r.blocked_tabs) ? (r.blocked_tabs as unknown[]).map(String) : undefined,
     }),
   },
   campaigns: {
