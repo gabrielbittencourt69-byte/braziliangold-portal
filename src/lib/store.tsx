@@ -41,7 +41,7 @@ import type {
   User,
   Watermark,
 } from "./types";
-import { MAX_REVISIONS } from "./types";
+import { DEFAULT_AI_LIMIT, MAX_REVISIONS, monthCount } from "./types";
 
 /** Modo demonstração (dados de exemplo no navegador) só no `npm run dev` deste computador. */
 const DEMO_ALLOWED = process.env.NODE_ENV === "development";
@@ -141,7 +141,9 @@ interface Ctx {
   setIdeaStatus: (id: string, status: IdeaStatus) => void;
   removeIdea: (id: string) => void;
   /** ImageFrame: coloca um pedido (ou uma revisão, com parentId) na fila do robô da agência. */
-  requestCreation: (c: Pick<Creation, "threadId" | "prompt" | "size" | "baseSrc" | "parentId" | "sourceKind" | "sourceId">) => void;
+  requestCreation: (c: Pick<Creation, "threadId" | "prompt" | "size" | "baseSrc" | "styleSrc" | "logoSrc" | "parentId" | "sourceKind" | "sourceId">) => void;
+  /** Agência: libera/bloqueia o ImageFrame de um cliente e define o limite mensal. */
+  setImageFrame: (clientId: string, opts: { enabled: boolean; limit: number }) => void;
   /** Agência: devolve para a fila um pedido que falhou ou travou. */
   retryCreation: (id: string) => void;
   /** Quem enviou apaga a própria imagem; a agência apaga qualquer uma. */
@@ -899,6 +901,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (c.parentId && (!parent || parent.status !== "pronta")) throw new Error("A imagem ainda não ficou pronta.");
       const revision = parent ? parent.revision + 1 : 0;
       if (revision > MAX_REVISIONS && !roleCan(me.role, "ideas.manage")) throw new Error(`Esta imagem já usou as ${MAX_REVISIONS} revisões.`);
+      if (!roleCan(me.role, "ideas.manage")) {
+        if (client.aiEnabled === false) throw new Error("O ImageFrame está desativado para a sua empresa. Fale com a agência.");
+        const limit = client.aiLimit ?? DEFAULT_AI_LIMIT;
+        if (monthCount(dbRef.current?.creations ?? [], client.id) >= limit) throw new Error(`Limite de ${limit} imagens por mês atingido. Fale com a agência.`);
+      }
       if (parent && dbRef.current?.creations.some((x) => x.parentId === parent.id)) throw new Error("Esta imagem já tem uma revisão pedida.");
       const item: Creation = {
         ...c,
@@ -914,6 +921,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       commit((d) => ({ ...d, creations: [...d.creations, item] }));
     },
     [guard, client, me, commit]
+  );
+
+  const setImageFrame: Ctx["setImageFrame"] = useCallback(
+    (clientId, { enabled, limit }) => {
+      guard("clients.all");
+      const l = Math.max(0, Math.min(10000, Math.round(limit)));
+      commit((d) => ({ ...d, clients: d.clients.map((x) => (x.id === clientId ? { ...x, aiEnabled: enabled, aiLimit: l } : x)) }));
+    },
+    [guard, commit]
   );
 
   const retryCreation: Ctx["retryCreation"] = useCallback(
@@ -1152,6 +1168,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setIdeaStatus,
         removeIdea,
         requestCreation,
+        setImageFrame,
         retryCreation,
         removeCreation,
         refresh: reload,

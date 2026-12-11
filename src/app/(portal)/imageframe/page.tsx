@@ -1,14 +1,33 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Aperture, Download, Layers, Lightbulb, Loader2, MessageSquarePlus, Package, Paperclip, RotateCcw, Send, Trash2, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Aperture,
+  Download,
+  ImageIcon,
+  Layers,
+  Lightbulb,
+  Loader2,
+  MessageSquarePlus,
+  Package,
+  Palette,
+  Paperclip,
+  RotateCcw,
+  Send,
+  SlidersHorizontal,
+  Stamp,
+  Trash2,
+  X,
+} from "lucide-react";
+import { ImageFrameSettings } from "@/components/imageframe-settings";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { downloadBlob, srcToBlob } from "@/lib/image";
 import { fmt } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 import { Avatar, Button, Media, PageHeader } from "@/components/kit";
-import { MAX_REVISIONS, type Creation, type CreationSize, type MediaSrc } from "@/lib/types";
+import { DEFAULT_AI_LIMIT, MAX_REVISIONS, monthCount, type Creation, type CreationSize, type MediaSrc } from "@/lib/types";
 
 /*
  * ImageFrame: o cliente descreve a imagem e aguarda. O robô da agência (Codex CLI rodando no
@@ -22,6 +41,16 @@ const SIZES: { value: CreationSize; label: string; ratio: string }[] = [
   { value: "1536x1024", label: "Paisagem", ratio: "aspect-[3/2]" },
 ];
 const sizeOf = (s: CreationSize) => SIZES.find((x) => x.value === s) ?? SIZES[0];
+
+/** Anexos de um pedido: foto do produto (base), referência de estilo e logo. */
+type AttKind = "base" | "style" | "logo";
+type Attachments = Partial<Record<AttKind, { src: MediaSrc; label: string }>>;
+const ATT_KINDS: AttKind[] = ["base", "style", "logo"];
+const ATT: Record<AttKind, { title: string; short: string; hint: string; icon: typeof ImageIcon }> = {
+  base: { title: "Foto do produto", short: "Produto", hint: "A peça aparece igual; a IA cria o cenário em volta.", icon: ImageIcon },
+  style: { title: "Referência de estilo", short: "Estilo", hint: "Copia a luz, as cores e a composição desta imagem.", icon: Palette },
+  logo: { title: "Logo", short: "Logo", hint: "Aplica o logo na imagem, de forma discreta.", icon: Stamp },
+};
 const newThreadId = () => `t-${crypto.randomUUID().replace(/-/g, "").slice(0, 20)}`;
 
 export default function ImageFramePage() {
@@ -39,8 +68,11 @@ export default function ImageFramePage() {
   const [threadId, setThreadId] = useState(newThreadId);
   const [prompt, setPrompt] = useState(prefill?.text ?? "");
   const [size, setSize] = useState<CreationSize>("1024x1536");
-  const [base, setBase] = useState<{ src: MediaSrc; label: string } | null>(prefill?.src ? { src: prefill.src, label: "Referência da ideia" } : null);
+  const [att, setAtt] = useState<Attachments>(prefill?.src ? { style: { src: prefill.src, label: "Referência da ideia" } } : {});
   const [source, setSource] = useState(prefill?.source ?? null);
+  const [settings, setSettings] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const [pick, setPick] = useState<AttKind>("base");
   const fileRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
 
@@ -60,8 +92,14 @@ export default function ImageFramePage() {
   const busy = last && (last.status === "fila" || last.status === "gerando");
   const revisionOf = last?.status === "pronta" ? last : undefined;
   const left = revisionOf ? MAX_REVISIONS - revisionOf.revision : MAX_REVISIONS;
-  const blocked = !!revisionOf && left <= 0 && !isAgency;
   const failed = last?.status === "erro";
+  // Controles da agência: bloqueio e limite mensal (a agência não tem limite).
+  const disabled = !isAgency && client?.aiEnabled === false;
+  const limit = client?.aiLimit ?? DEFAULT_AI_LIMIT;
+  const used = client ? monthCount(db.creations, client.id) : 0;
+  const overLimit = !isAgency && used >= limit;
+  const noRevisions = !!revisionOf && left <= 0 && !isAgency;
+  const blocked = noRevisions || disabled || overLimit;
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -77,13 +115,15 @@ export default function ImageFramePage() {
         threadId,
         prompt: text,
         size,
-        baseSrc: base?.src,
+        baseSrc: att.base?.src,
+        styleSrc: att.style?.src,
+        logoSrc: att.logo?.src,
         parentId: revisionOf?.id,
         sourceKind: revisionOf ? undefined : source?.kind,
         sourceId: revisionOf ? undefined : source?.id,
       });
       setPrompt("");
-      setBase(null);
+      setAtt({});
       toast.success(revisionOf ? "Revisão pedida." : "Pedido enviado.", { description: "Você recebe um aviso quando a imagem ficar pronta." });
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível enviar.");
@@ -92,14 +132,33 @@ export default function ImageFramePage() {
 
   const newThread = () => {
     setThreadId(newThreadId());
-    setBase(null);
+    setAtt({});
     setSource(null);
     setPrompt("");
   };
 
-  const placeholder = busy
+  const attach = (kind: AttKind) => {
+    setPick(kind);
+    setMenu(false);
+    setTimeout(() => fileRef.current?.click(), 0);
+  };
+  const attachBrandLogo = async () => {
+    setMenu(false);
+    try {
+      const b = await srcToBlob(client.logoUrl!);
+      setAtt((a) => ({ ...a, logo: { src: b, label: "Logo da marca" } }));
+    } catch {
+      toast.error("Não foi possível carregar o logo da marca. Anexe o arquivo.");
+    }
+  };
+
+  const placeholder = disabled
+    ? "O ImageFrame está desativado para a sua empresa. Fale com a agência."
+    : overLimit
+      ? `Limite de ${limit} imagens por mês atingido. Fale com a agência.`
+      : busy
     ? "Aguarde a imagem ficar pronta para pedir uma revisão."
-    : blocked
+    : noRevisions
       ? `As ${MAX_REVISIONS} revisões desta imagem já foram usadas. Comece uma nova conversa.`
       : revisionOf
         ? "Peça um ajuste: fundo mais escuro, mais brilho na peça, versão para stories..."
@@ -111,11 +170,30 @@ export default function ImageFramePage() {
         title="ImageFrame"
         subtitle={`Imagens de ${client.name} criadas com IA. Descreva o que precisa e aguarde: a imagem chega aqui e você pode pedir até ${MAX_REVISIONS} revisões.`}
         actions={
-          <Button size="sm" onClick={newThread}>
-            <MessageSquarePlus /> Nova conversa
-          </Button>
+          <span className="flex gap-2">
+            {isAgency && (
+              <Button size="sm" onClick={() => setSettings(true)} title="Liberar, bloquear e limitar o ImageFrame deste cliente">
+                <SlidersHorizontal /> Controle do cliente
+              </Button>
+            )}
+            <Button size="sm" onClick={newThread}>
+              <MessageSquarePlus /> Nova conversa
+            </Button>
+          </span>
         }
       />
+      <ImageFrameSettings client={settings ? client : null} onClose={() => setSettings(false)} />
+
+      <p className="mb-4 text-[13px] text-label-2">
+        {client.aiEnabled === false ? (
+          <span className="text-danger">ImageFrame bloqueado para {client.name}.{isAgency && " Só a agência consegue pedir imagens."}</span>
+        ) : (
+          <>
+            Uso deste mês: <b className="text-label">{used}</b> de {limit} imagens
+            {isAgency && " (limite do cliente; a agência não tem limite)"}.
+          </>
+        )}
+      </p>
 
       {mode !== "supabase" && (
         <p className="mb-4 border-l-2 border-hairline pl-3 text-[13px] text-label-2">No modo demonstração os pedidos ficam na fila: o robô que gera as imagens roda só com o site publicado.</p>
@@ -124,7 +202,7 @@ export default function ImageFramePage() {
         <p className="mb-4 flex flex-wrap items-center gap-2 rounded-[4px] bg-fill px-3.5 py-2.5 text-[13.5px]">
           <Loader2 className="size-4 animate-spin text-label-2" />
           <b>{queue.length}</b> {queue.length === 1 ? "pedido" : "pedidos"} na fila de todos os clientes. O robô precisa estar aberto no seu computador:
-          <code className="rounded-[3px] bg-fill-2 px-1.5 py-0.5 text-[12.5px]">npm run imageframe</code>
+          <code className="rounded-[3px] bg-fill-2 px-1.5 py-0.5 text-[12.5px]">npm.cmd run imageframe</code>
         </p>
       )}
 
@@ -140,7 +218,7 @@ export default function ImageFramePage() {
                   <button
                     onClick={() => {
                       setThreadId(t.id);
-                      setBase(null);
+                      setAtt({});
                       setSource(null);
                     }}
                     className={cn("flex w-full items-center gap-3 rounded-[4px] p-2 text-left transition-colors hover:bg-fill", t.id === threadId && "bg-fill")}
@@ -221,17 +299,27 @@ export default function ImageFramePage() {
           </div>
 
           <div className="border-t border-hairline p-3 sm:p-4">
-            {(base || (source && !revisionOf)) && (
+            {(ATT_KINDS.some((k) => att[k]) || (source && !revisionOf)) && (
               <div className="mb-3 flex flex-wrap items-center gap-2">
-                {base && (
-                  <span className="inline-flex items-center gap-2 rounded-full bg-fill py-1 pr-1 pl-1 text-[12.5px]">
-                    <Media src={base.src} className="size-7 rounded-full object-cover" />
-                    Base: {base.label}
-                    <button aria-label="Tirar imagem de base" onClick={() => setBase(null)} className="grid size-6 place-items-center rounded-full hover:bg-fill-2">
-                      <X className="size-3.5" />
-                    </button>
-                  </span>
-                )}
+                {ATT_KINDS.map((k) => {
+                  const a = att[k];
+                  if (!a) return null;
+                  return (
+                    <span key={k} className="inline-flex items-center gap-2 rounded-full bg-fill py-1 pr-1 pl-1 text-[12.5px]">
+                      <Media src={a.src} className="size-7 rounded-full bg-white object-contain" />
+                      <span>
+                        <b className="font-medium">{ATT[k].short}:</b> <span className="text-label-2">{a.label.slice(0, 28)}</span>
+                      </span>
+                      <button
+                        aria-label={`Tirar ${ATT[k].short.toLowerCase()}`}
+                        onClick={() => setAtt(({ [k]: _drop, ...rest }) => rest)}
+                        className="grid size-6 place-items-center rounded-full hover:bg-fill-2"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </span>
+                  );
+                })}
                 {source && !revisionOf && (
                   <span className="inline-flex items-center gap-1.5 text-[12.5px] text-label-2">
                     {source.kind === "ideia" ? <Lightbulb className="size-3.5" /> : <Package className="size-3.5" />}
@@ -246,17 +334,40 @@ export default function ImageFramePage() {
               </p>
             )}
             {failed && <p className="mb-2 text-[12.5px] text-label-2">O último pedido não deu certo. Você pode pedir de novo com outras palavras.</p>}
-            <div className="flex items-end gap-2">
+            <div className="relative flex items-end gap-2">
               <button
                 type="button"
-                title="Anexar foto de base (produto ou referência)"
-                aria-label="Anexar foto de base"
+                title="Anexar foto do produto, referência de estilo ou logo"
+                aria-label="Anexar imagem"
+                aria-expanded={menu}
                 disabled={!!busy || blocked}
-                onClick={() => fileRef.current?.click()}
+                onClick={() => setMenu((m) => !m)}
                 className="grid size-10 shrink-0 place-items-center rounded-[4px] text-label-2 hover:bg-fill hover:text-label disabled:opacity-40"
               >
                 <Paperclip className="size-5" />
               </button>
+              {menu && (
+                <div role="menu" className="absolute bottom-12 left-0 z-20 w-72 rounded-[6px] bg-canvas p-1.5 shadow-lg ring-1 ring-hairline">
+                  {ATT_KINDS.map((k) => {
+                    const Icon = ATT[k].icon;
+                    return (
+                      <button key={k} role="menuitem" onClick={() => attach(k)} className="flex w-full items-start gap-3 rounded-[4px] px-3 py-2.5 text-left hover:bg-fill">
+                        <Icon className="mt-0.5 size-4 shrink-0 text-label-2" />
+                        <span>
+                          <span className="block text-[14px] font-medium">{ATT[k].title}</span>
+                          <span className="block text-[12.5px] leading-snug text-label-2">{ATT[k].hint}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                  {client.logoUrl && (
+                    <button role="menuitem" onClick={() => void attachBrandLogo()} className="flex w-full items-center gap-3 rounded-[4px] px-3 py-2.5 text-left hover:bg-fill">
+                      <Stamp className="size-4 shrink-0 text-label-2" />
+                      <span className="text-[14px] font-medium">Usar o logo da marca</span>
+                    </button>
+                  )}
+                </div>
+              )}
               <textarea
                 value={prompt}
                 onChange={(e) => setPrompt(e.target.value)}
@@ -298,8 +409,8 @@ export default function ImageFramePage() {
               className="sr-only"
               onChange={(e) => {
                 const f = e.target.files?.[0];
-                if (f && f.size > 15 * 1024 * 1024) toast.error("Foto muito grande (máximo 15 MB).");
-                else if (f) setBase({ src: f, label: f.name });
+                if (f && f.size > 15 * 1024 * 1024) toast.error("Imagem muito grande (máximo 15 MB).");
+                else if (f) setAtt((a) => ({ ...a, [pick]: { src: f, label: f.name } }));
                 e.target.value = "";
               }}
             />
@@ -329,9 +440,21 @@ function PromptBubble({ c }: { c: Creation }) {
           {c.revision > 0 && <span className="ml-1.5 rounded-full bg-fill px-2 py-0.5 text-[11px] text-label-2">Revisão {c.revision} de {MAX_REVISIONS}</span>}
         </p>
         <p className="mt-0.5 text-[15px] leading-relaxed whitespace-pre-line">{c.prompt}</p>
-        {c.baseSrc && (
-          <span className="mt-1.5 inline-flex items-center gap-2 text-[12px] text-label-3">
-            <Media src={c.baseSrc} className="size-8 rounded-[3px] object-cover" /> Foto de base anexada
+        {(c.baseSrc || c.styleSrc || c.logoSrc) && (
+          <span className="mt-1.5 flex flex-wrap gap-3">
+            {(
+              [
+                ["base", c.baseSrc],
+                ["style", c.styleSrc],
+                ["logo", c.logoSrc],
+              ] as const
+            ).map(([k, src]) =>
+              src ? (
+                <span key={k} className="inline-flex items-center gap-2 text-[12px] text-label-3">
+                  <Media src={src} className="size-8 rounded-[3px] bg-white object-contain" /> {ATT[k].short}
+                </span>
+              ) : null
+            )}
           </span>
         )}
       </div>

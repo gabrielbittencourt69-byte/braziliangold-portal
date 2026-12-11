@@ -65,6 +65,7 @@ export const MAPPERS: { [K in TableKey]: Mapper<K> } = {
       watermark: c.watermark,
       scope: c.scope,
       ...(c.aiLimit != null ? { ai_monthly_limit: c.aiLimit } : {}),
+      ...(c.aiEnabled != null ? { ai_enabled: c.aiEnabled } : {}),
     }),
     fromRow: (r) => ({
       id: String(r.id),
@@ -81,6 +82,7 @@ export const MAPPERS: { [K in TableKey]: Mapper<K> } = {
       watermark: r.watermark as Client["watermark"],
       scope: r.scope as Client["scope"],
       aiLimit: r.ai_monthly_limit == null ? undefined : Number(r.ai_monthly_limit),
+      aiEnabled: r.ai_enabled == null ? undefined : Boolean(r.ai_enabled),
     }),
   },
   campaigns: {
@@ -282,6 +284,8 @@ export const MAPPERS: { [K in TableKey]: Mapper<K> } = {
       parent_id: c.parentId ?? null,
       revision: c.revision,
       base_src: c.baseSrc ?? null,
+      style_src: c.styleSrc ?? null,
+      logo_src: c.logoSrc ?? null,
       src: c.src ?? null,
       error: c.error ?? null,
       source_kind: c.sourceKind ?? null,
@@ -299,6 +303,8 @@ export const MAPPERS: { [K in TableKey]: Mapper<K> } = {
       parentId: s(r.parent_id),
       revision: Number(r.revision ?? 0),
       baseSrc: s(r.base_src),
+      styleSrc: s(r.style_src),
+      logoSrc: s(r.logo_src),
       src: s(r.src),
       error: s(r.error),
       sourceKind: (s(r.source_kind) as Creation["sourceKind"]) ?? undefined,

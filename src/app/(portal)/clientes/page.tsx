@@ -2,11 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ChevronRight, Plus, Trash2 } from "lucide-react";
+import { Aperture, Ban, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useNow, useStore } from "@/lib/store";
 import { deliveries } from "@/lib/metrics";
-import type { Client } from "@/lib/types";
+import { monthCount, type Client } from "@/lib/types";
+import { cn } from "@/lib/utils";
+import { ImageFrameSettings, imageFrameStatus } from "@/components/imageframe-settings";
 import { AgencyOnly } from "@/components/shell";
 import { Button, Empty, Modal, PageHeader } from "@/components/kit";
 import { ClientForm, RemoveClient } from "@/components/client-form";
@@ -25,6 +27,7 @@ function Clientes() {
   const now = useNow(60_000);
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState<Client | null>(null);
+  const [framing, setFraming] = useState<Client | null>(null);
 
   return (
     <>
@@ -41,7 +44,7 @@ function Clientes() {
         <Empty title="Nenhum cliente ainda" text="Cadastre o primeiro cliente para começar." />
       ) : (
         <div className="overflow-hidden tile">
-          <div className="hidden grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_64px] gap-4 border-b border-hairline px-5 py-2.5 text-[12px] font-medium text-label-2 md:grid">
+          <div className="hidden grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_100px] gap-4 border-b border-hairline px-5 py-2.5 text-[12px] font-medium text-label-2 md:grid">
             <span>Cliente</span>
             <span>Pendências</span>
             <span>Atrasos</span>
@@ -56,6 +59,7 @@ function Clientes() {
             const ajustes = posts.filter((p) => p.status === "ajuste").length;
             const d = deliveries(posts, c, new Date(now));
             const health = late > 0 ? { label: "Atenção", color: "var(--st-ajuste)" } : ajustes > 1 || pending.length > 5 ? { label: "Acompanhar", color: "var(--st-aguardando)" } : { label: "Em dia", color: "var(--st-aprovado)" };
+            const iframe = imageFrameStatus(c, monthCount(db.creations, c.id));
             const enter = () => {
               switchClient(c.id);
               router.push("/inicio");
@@ -67,7 +71,7 @@ function Clientes() {
                 tabIndex={0}
                 onClick={enter}
                 onKeyDown={(e) => e.key === "Enter" && enter()}
-                className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_64px] items-center gap-4 border-hairline px-5 py-4 text-left transition-colors hover:bg-fill/60 md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_64px] [&:not(:last-child)]:border-b"
+                className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_100px] items-center gap-4 border-hairline px-5 py-4 text-left transition-colors hover:bg-fill/60 md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_100px] [&:not(:last-child)]:border-b"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full font-serif text-[15px] text-white" style={{ background: c.brandColor }}>
@@ -76,7 +80,7 @@ function Clientes() {
                   <div className="min-w-0">
                     <p className="truncate text-[15px] font-medium">{c.name}</p>
                     <p className="truncate text-[13px] text-label-2">
-                      @{c.handle} · {c.segment}
+                      @{c.handle} · {c.segment} · <span className={iframe.blocked ? "text-danger" : undefined}>ImageFrame {iframe.label.toLowerCase()}</span>
                     </p>
                     <p className="mt-1 text-[13px] text-label-2 md:hidden">
                       {pending.length} pendentes, {late} atrasadas, {d.total}/{d.contracted} entregas
@@ -100,6 +104,21 @@ function Clientes() {
                   {health.label}
                 </span>
                 <span className="flex items-center justify-end gap-1">
+                  <button
+                    type="button"
+                    title={`ImageFrame de ${c.name}: ${iframe.label}`}
+                    aria-label={`ImageFrame de ${c.name}: ${iframe.label}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setFraming(c);
+                    }}
+                    className={cn(
+                      "grid size-8 place-items-center rounded-[4px] transition-colors hover:bg-fill hover:text-label",
+                      iframe.blocked ? "text-danger" : "text-label-3"
+                    )}
+                  >
+                    {iframe.blocked ? <Ban className="size-4" /> : <Aperture className="size-4" />}
+                  </button>
                   <button
                     type="button"
                     title={`Remover ${c.name}`}
@@ -131,6 +150,7 @@ function Clientes() {
         />
       </Modal>
       <RemoveClient client={removing} onClose={() => setRemoving(null)} />
+      <ImageFrameSettings client={framing} onClose={() => setFraming(null)} />
     </>
   );
 }

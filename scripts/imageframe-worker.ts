@@ -35,7 +35,10 @@ interface Job {
   parent_id: string | null;
   revision: number;
   base_src: string | null;
+  style_src: string | null;
+  logo_src: string | null;
 }
+type Attached = { current: boolean; base: boolean; style: boolean; logo: boolean };
 
 const log = (...a: unknown[]) => console.log(`[${new Date().toLocaleTimeString("pt-BR")}]`, ...a);
 
@@ -154,7 +157,7 @@ const ORIENTATION: Record<Job["size"], string> = {
   "1536x1024": "horizontal (paisagem, proporção 3:2)",
 };
 
-function buildPrompt(job: Job, brand: Row, chain: Job[], hasCurrent: boolean, hasBase: boolean) {
+function buildPrompt(job: Job, brand: Row, chain: Job[], at: Attached) {
   const lines = [
     "Use a sua ferramenta de geração de imagens para criar UMA imagem.",
     "Ao terminar, salve a imagem final em PNG com o nome resultado.png nesta pasta de trabalho. Não crie nenhum outro arquivo.",
@@ -162,10 +165,15 @@ function buildPrompt(job: Job, brand: Row, chain: Job[], hasCurrent: boolean, ha
     "",
     `Marca: ${brand.name}${brand.segment ? ` (${brand.segment})` : ""}. Cores da marca: ${brand.brand_color}${brand.accent_color ? ` e ${brand.accent_color}` : ""}.`,
     `Formato: imagem ${ORIENTATION[job.size]}, para o Instagram da marca.`,
-    "Estilo: fotografia publicitária profissional. Não escreva textos, logotipos nem marcas d'água que não foram pedidos.",
+    at.style
+      ? "Estilo: siga a referência de estilo anexada (estilo.png)."
+      : "Estilo: fotografia publicitária profissional.",
+    at.logo
+      ? "Não escreva textos nem marcas d'água que não foram pedidos; o único logotipo permitido é o anexado (logo.png)."
+      : "Não escreva textos, logotipos nem marcas d'água que não foram pedidos.",
     "",
   ];
-  if (job.revision > 0 && hasCurrent) {
+  if (job.revision > 0 && at.current) {
     lines.push(
       "Esta é uma REVISÃO. A imagem anexada atual.png é a versão atual.",
       `Pedido original: ${chain[0]?.prompt ?? ""}`,
@@ -177,7 +185,19 @@ function buildPrompt(job: Job, brand: Row, chain: Job[], hasCurrent: boolean, ha
   } else {
     lines.push(`Pedido do cliente: ${job.prompt}`);
   }
-  if (hasBase) lines.push("", "A imagem anexada base.png foi enviada pelo cliente: use como base e preserve fielmente o produto (formato, cor, pedras e detalhes).");
+  if (at.base) lines.push("", "PRODUTO (base.png): foto enviada pelo cliente. Use como base e preserve fielmente o produto (formato, cor, pedras e detalhes).");
+  if (at.style)
+    lines.push(
+      "",
+      "REFERÊNCIA DE ESTILO (estilo.png): reproduza o estilo desta imagem (iluminação, paleta de cores, tratamento, clima e tipo de composição).",
+      "Não copie os objetos, pessoas ou marcas que aparecem nela; use só o estilo."
+    );
+  if (at.logo)
+    lines.push(
+      "",
+      "LOGO (logo.png): aplique este logo na imagem exatamente como ele é (mesmo desenho, letras e cores, sem redesenhar),",
+      "pequeno e discreto, num canto com fundo limpo, legível e sem cobrir o produto."
+    );
   return lines.join("\n");
 }
 
@@ -227,13 +247,18 @@ async function process1(sb: SupabaseClient, entry: string, job: Job) {
       await download(sb, parent.src, p);
       images.push(p);
     }
-    if (job.base_src) {
-      const p = join(work, "base.png");
-      await download(sb, job.base_src, p);
+    for (const [ref, name] of [
+      [job.base_src, "base.png"],
+      [job.style_src, "estilo.png"],
+      [job.logo_src, "logo.png"],
+    ] as const) {
+      if (!ref) continue;
+      const p = join(work, name);
+      await download(sb, ref, p);
       images.push(p);
     }
 
-    const prompt = buildPrompt(job, brand ?? {}, chain, !!parent?.src, !!job.base_src);
+    const prompt = buildPrompt(job, brand ?? {}, chain, { current: !!parent?.src, base: !!job.base_src, style: !!job.style_src, logo: !!job.logo_src });
     const started = Date.now();
     const args = ["exec", "--skip-git-repo-check", "--ephemeral", "-s", "workspace-write", "-C", work, "--color", "never"];
     for (const img of images) args.push("-i", img);

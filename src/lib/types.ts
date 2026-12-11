@@ -38,8 +38,10 @@ export interface Client {
   watermark: Watermark;
   /** Escopo mensal contratado (detalhado em Contratos na Fase 2). */
   scope: { feed: number; stories: number; reels: number };
-  /** Criar: quantas imagens com IA as pessoas do cliente podem gerar por mês. */
+  /** ImageFrame: quantas imagens (pedidos e revisões) as pessoas do cliente podem pedir por mês. */
   aiLimit?: number;
+  /** ImageFrame liberado para as pessoas do cliente (a agência pode bloquear). */
+  aiEnabled?: boolean;
 }
 
 export type CreationSize = "1024x1024" | "1024x1536" | "1536x1024";
@@ -49,6 +51,14 @@ export type CreationStatus = "fila" | "gerando" | "pronta" | "erro";
 
 /** Revisões que o cliente pode pedir em cada imagem. */
 export const MAX_REVISIONS = 3;
+/** Limite mensal padrão do ImageFrame por cliente (igual ao padrão do banco). */
+export const DEFAULT_AI_LIMIT = 30;
+
+/** Pedidos do mês (originais e revisões; os que falharam não contam), como o banco conta. */
+export function monthCount(creations: Creation[], clientId: string, now = new Date()) {
+  const start = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+  return creations.filter((c) => c.clientId === clientId && c.status !== "erro" && c.createdAt >= start).length;
+}
 
 /** ImageFrame: um pedido de imagem (ou revisão) dentro de uma conversa (thread). */
 export interface Creation {
@@ -64,6 +74,10 @@ export interface Creation {
   revision: number;
   /** Foto enviada pelo cliente para servir de base (produto, referência). */
   baseSrc?: MediaSrc;
+  /** Imagem de referência cujo estilo (luz, cores, composição) deve ser seguido. */
+  styleSrc?: MediaSrc;
+  /** Logo a ser aplicado na imagem gerada. */
+  logoSrc?: MediaSrc;
   src?: MediaSrc;
   error?: string;
   sourceKind?: "ideia" | "pedido";
