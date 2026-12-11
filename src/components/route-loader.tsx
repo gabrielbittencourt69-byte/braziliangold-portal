@@ -34,9 +34,9 @@ function takeEntry() {
  * recarregar a página não mostram). Cada lado tem a sua:
  * - cliente: fundo na cor da marca, o nome da empresa surgindo letra a letra e a barra
  *   na cor de destaque da marca;
- * - agência: "THE FRAME." com os nomes dos clientes passando embaixo.
+ * - agência: "THE FRAME." e a barra.
  */
-export function EntryLoader({ client, agency, clients }: { client: Client; agency: boolean; clients: Client[] }) {
+export function EntryLoader({ client, agency }: { client: Client; agency: boolean }) {
   const [visible, setVisible] = useState(takeEntry);
 
   useEffect(() => {
@@ -58,7 +58,7 @@ export function EntryLoader({ client, agency, clients }: { client: Client; agenc
           initial={{ opacity: 1 }}
           exit={{ opacity: 0, transition: { duration: 0.45, ease: [0.4, 0, 0.2, 1] } }}
         >
-          {agency ? <AgencyLoader clients={clients} /> : <ClientLoader client={client} />}
+          {agency ? <AgencyLoader /> : <ClientLoader client={client} />}
         </motion.div>
       )}
     </AnimatePresence>
@@ -117,8 +117,7 @@ function ClientLoader({ client }: { client: Client }) {
   );
 }
 
-function AgencyLoader({ clients }: { clients: Client[] }) {
-  const names = clients.map((c) => c.name.toUpperCase());
+function AgencyLoader() {
   return (
     <div className="absolute inset-0 flex flex-col items-center justify-center bg-canvas">
       <div className="inline-flex flex-col items-stretch gap-4 px-6">
@@ -131,21 +130,6 @@ function AgencyLoader({ clients }: { clients: Client[] }) {
           THE FRAME.
         </motion.span>
         <Bar track="var(--hairline)" fill="var(--label)" />
-        {/* Clientes da agência aparecendo um a um, cada um na cor da própria marca. */}
-        <div className="flex flex-wrap justify-center gap-x-3 gap-y-1">
-          {names.map((n, i) => (
-            <motion.span
-              key={n}
-              className="flex items-center gap-1.5 font-mono text-[10px] tracking-[0.18em] text-label-2"
-              initial={{ opacity: 0, y: 4 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.45, ease, delay: 0.35 + i * 0.18 }}
-            >
-              <span className="size-1.5 rounded-full" style={{ background: clients[i].brandColor }} />
-              {n}
-            </motion.span>
-          ))}
-        </div>
       </div>
     </div>
   );

@@ -366,7 +366,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <EntryLoader client={client} agency={isAgency} clients={db.clients} />
+      <EntryLoader client={client} agency={isAgency} />
 
       <main className="lg:ml-[252px]">
         <div className="mx-auto max-w-[1280px] px-4 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-10 lg:pb-16">{children}</div>
