@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "motion/react";
 import Link from "next/link";
-import { ArrowUpRight, Wand2 } from "lucide-react";
+import { ArrowUpRight, Aperture } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import type { ArtRequest, RequestStatus } from "@/lib/types";
@@ -224,8 +224,8 @@ function RequestList({
                   {r.confidential && <span className={`${mono} border border-label px-2 py-1 text-[9.5px] text-label`}>Sigiloso</span>}
                 </div>
                 <p className="mt-2.5 text-[16px] leading-snug text-label">{r.message}</p>
-                <Link href={`/criar?pedido=${r.id}`} className={`${mono} mt-3 inline-flex items-center gap-1.5 text-[10px] text-label-2 hover:text-label`}>
-                  <Wand2 className="size-3.5" /> Criar imagem com IA
+                <Link href={`/imageframe?pedido=${r.id}`} className={`${mono} mt-3 inline-flex items-center gap-1.5 text-[10px] text-label-2 hover:text-label`}>
+                  <Aperture className="size-3.5" /> Abrir no ImageFrame
                 </Link>
               </div>
               {isAgency ? (

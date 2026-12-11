@@ -56,7 +56,7 @@ export async function fetchAll(sb: SupabaseClient): Promise<Db> {
 }
 
 /** Tabelas em que o cliente escreve direto (o resto passa pelas funções do banco). */
-const CLIENT_WRITABLE = new Set<TableKey>(["catalog", "specialDates", "requests", "ideas"]);
+const CLIENT_WRITABLE = new Set<TableKey>(["catalog", "specialDates", "requests", "ideas", "creations"]);
 
 /**
  * Envia ao Supabase a diferença entre dois estados do Db.

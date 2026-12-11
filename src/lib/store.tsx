@@ -21,6 +21,7 @@ import type {
   ArtRequest,
   AuditAction,
   CatalogItem,
+  Creation,
   Idea,
   IdeaStatus,
   Client,
@@ -138,7 +139,9 @@ interface Ctx {
   ideaToProduction: (id: string) => void;
   setIdeaStatus: (id: string, status: IdeaStatus) => void;
   removeIdea: (id: string) => void;
-  /** Criar: só a agência apaga imagens geradas. */
+  /** ImageFrame: salva a imagem gerada no ChatGPT da pessoa, junto com o pedido que a originou. */
+  addCreation: (c: Pick<Creation, "threadId" | "prompt" | "size" | "src" | "sourceKind" | "sourceId">) => void;
+  /** Quem enviou apaga a própria imagem; a agência apaga qualquer uma. */
   removeCreation: (id: string) => void;
   /** Recarrega tudo do servidor (ex.: depois de gerar uma imagem no Criar). */
   refresh: () => Promise<void>;
@@ -885,14 +888,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [guard, commit]
   );
 
+  const addCreation: Ctx["addCreation"] = useCallback(
+    (c) => {
+      if (!client || !me) return;
+      guard("ideas.create", client.id);
+      const item: Creation = { ...c, id: uid("cr-"), clientId: client.id, createdAt: new Date().toISOString(), createdBy: me.id };
+      commit((d) => ({ ...d, creations: [...d.creations, item] }));
+    },
+    [guard, client, me, commit]
+  );
+
   const removeCreation: Ctx["removeCreation"] = useCallback(
     (id) => {
       const c = dbRef.current?.creations.find((x) => x.id === id);
-      if (!c) return;
-      guard("ideas.manage", c.clientId);
+      if (!c || !me) return;
+      if (!(c.createdBy === me.id || roleCan(me.role, "ideas.manage"))) throw new PermissionError("creations.delete");
+      guard("ideas.create", c.clientId);
       commit((d) => ({ ...d, creations: d.creations.filter((x) => x.id !== id) }));
     },
-    [guard, commit]
+    [guard, me, commit]
   );
 
   const removeIdea: Ctx["removeIdea"] = useCallback(
@@ -1109,6 +1123,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ideaToProduction,
         setIdeaStatus,
         removeIdea,
+        addCreation,
         removeCreation,
         refresh: reload,
         setDeadline,

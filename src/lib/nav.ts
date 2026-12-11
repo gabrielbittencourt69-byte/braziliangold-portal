@@ -1,4 +1,5 @@
 import {
+  Aperture,
   BarChart3,
   Building2,
   CalendarDays,
@@ -17,7 +18,6 @@ import {
   Send,
   Sparkles,
   SquareKanban,
-  Wand2,
   type LucideIcon,
 } from "lucide-react";
 
@@ -41,7 +41,7 @@ export const NAV: NavItem[] = [
   { href: "/criativos", label: "Criativos", icon: Images },
   { href: "/catalogo", label: "Catálogo", icon: Package },
   { href: "/moldura", label: "Moldura", icon: Frame },
-  { href: "/criar", label: "Criar", icon: Wand2 },
+  { href: "/imageframe", label: "ImageFrame", icon: Aperture },
   { href: "/pedido", label: "Pedido", agencyLabel: "Pedidos", icon: Send, badge: "requests" },
   { href: "/producao", label: "Produção", icon: SquareKanban, agencyOnly: true },
   { href: "/insights", label: "Insights IA", short: "Insights", icon: Sparkles, phase: 2 },

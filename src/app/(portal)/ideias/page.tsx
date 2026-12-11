@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { Archive, ArchiveRestore, ArrowUpRight, CalendarDays, ExternalLink, ImagePlus, Lightbulb, Link2, Plus, Search, SquareKanban, Trash2, Wand2, X } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowUpRight, CalendarDays, ExternalLink, ImagePlus, Lightbulb, Link2, Plus, Search, SquareKanban, Trash2, Aperture, X } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { fmt, parseYmd } from "@/lib/dates";
@@ -217,9 +217,9 @@ function IdeaDetail({ idea, onClose }: { idea: Idea; onClose: () => void }) {
           </div>
 
           <div className="flex flex-col gap-2 pt-1">
-            <Link href={`/criar?ideia=${idea.id}`} className="block">
+            <Link href={`/imageframe?ideia=${idea.id}`} className="block">
               <Button variant="secondary" className="w-full">
-                <Wand2 /> Criar imagem com IA
+                <Aperture /> Abrir no ImageFrame
               </Button>
             </Link>
             {idea.postId ? (
