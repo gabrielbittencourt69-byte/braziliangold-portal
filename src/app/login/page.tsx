@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { useStore } from "@/lib/store";
@@ -17,23 +16,18 @@ const ease = [0.16, 1, 0.3, 1] as const;
 /** true só no `npm run dev` deste computador; no build publicado é sempre false. */
 const DEV = process.env.NODE_ENV === "development";
 
+/** Login único para todos: usuário e senha criados pela agência na tela Acessos. */
 export default function LoginPage() {
-  const { login, requestMagicLink, mode: dataMode } = useStore();
+  const { login, mode: dataMode } = useStore();
   const router = useRouter();
-  const [mode, setMode] = useState<"senha" | "link">("senha");
-  const [email, setEmail] = useState("");
+  const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  // undefined = formulário; null = link enviado por e-mail; string = link do modo demonstração.
-  const [sentLink, setSentLink] = useState<string | null | undefined>(undefined);
 
-  const nextPath = () => {
-    return safeNext(new URLSearchParams(window.location.search).get("next"));
-  };
   const go = () => {
     markEntry();
-    router.replace(nextPath());
+    router.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
   };
 
   const submit = async (e: React.FormEvent) => {
@@ -41,15 +35,8 @@ export default function LoginPage() {
     setError("");
     setBusy(true);
     try {
-      if (mode === "senha") {
-        // Aceita e-mail ou nome de usuário (ex.: o administrador).
-        if (await login(loginEmail(email), password)) go();
-        else setError("Usuário, e-mail ou senha incorretos.");
-      } else {
-        const r = await requestMagicLink(email, nextPath());
-        if (r.ok) setSentLink(r.demoHref ?? null);
-        else setError("Não foi possível enviar o link. Confira o e-mail cadastrado pela agência.");
-      }
+      if (await login(loginEmail(user), password)) go();
+      else setError("Usuário ou senha incorretos.");
     } finally {
       setBusy(false);
     }
@@ -58,12 +45,6 @@ export default function LoginPage() {
   const demo = async (who: "agency" | "client") => {
     const { DEMO_ACCOUNTS } = await import("@/lib/seed");
     if (await login(DEMO_ACCOUNTS[who].email, DEMO_ACCOUNTS[who].password)) go();
-  };
-
-  const switchMode = (v: "senha" | "link") => {
-    setMode(v);
-    setError("");
-    setSentLink(undefined);
   };
 
   return (
@@ -98,79 +79,41 @@ export default function LoginPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.9, ease, delay: 0.16 }}
           >
-            <div className="flex gap-5" role="tablist" aria-label="Forma de acesso">
-              {(
-                [
-                  ["senha", "Entrar"],
-                  ["link", "Link de acesso"],
-                ] as const
-              ).map(([v, label]) => (
-                <button
-                  key={v}
-                  type="button"
-                  role="tab"
-                  aria-selected={mode === v}
-                  onClick={() => switchMode(v)}
-                  className={`pb-1 text-[15px] font-semibold uppercase transition-colors sm:text-[17px] ${mode === v ? "text-white" : "text-white/45 hover:text-white/75"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <p className="pb-1 text-[15px] font-semibold uppercase sm:text-[17px]">Entrar</p>
 
-            {sentLink !== undefined ? (
-              <div className="mt-6">
-                <p className="text-[15px] font-medium">Link enviado para {email}</p>
-                {sentLink ? (
-                  <>
-                    <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/70">
-                      O link vale por 1 hora. No modo demonstração não há envio de e-mail, então abra o link por aqui:
-                    </p>
-                    <Link href={sentLink} className="mt-5 inline-flex h-11 items-center rounded-full bg-white px-6 text-[14px] font-semibold text-black transition-opacity hover:opacity-85">
-                      Abrir link de acesso
-                    </Link>
-                  </>
-                ) : (
-                  <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/70">Abra o e-mail neste aparelho e toque no link para entrar. Confira também a caixa de spam.</p>
-                )}
-              </div>
-            ) : (
-              <form onSubmit={submit} className="mt-6 space-y-5">
-                <label className="block">
-                  <span className={labelCls}>{mode === "senha" ? "E-mail ou usuário" : "E-mail"}</span>
-                  {/* Na senha aceita também nome de usuário; no link precisa ser um e-mail de verdade. */}
-                  <input
-                    className={fieldCls}
-                    type={mode === "senha" ? "text" : "email"}
-                    autoComplete={mode === "senha" ? "username" : "email"}
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="voce@empresa.com.br"
-                  />
-                </label>
-                {mode === "senha" && (
-                  <label className="block">
-                    <span className={labelCls}>Senha</span>
-                    <input className={fieldCls} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-                  </label>
-                )}
-                {error && (
-                  <p className="text-[13.5px] text-[#ffb4ab]" role="alert">
-                    {error}
-                  </p>
-                )}
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="mt-2 inline-flex h-11 items-center rounded-full bg-white px-7 text-[14px] font-semibold text-black transition-opacity hover:opacity-85 disabled:opacity-60"
-                >
-                  {busy ? "Aguarde…" : mode === "senha" ? "Entrar" : "Enviar link"}
-                </button>
-              </form>
-            )}
+            <form onSubmit={submit} className="mt-6 space-y-5">
+              <label className="block">
+                <span className={labelCls}>Usuário</span>
+                <input
+                  className={fieldCls}
+                  type="text"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  required
+                  value={user}
+                  onChange={(e) => setUser(e.target.value)}
+                  placeholder="seu usuário"
+                />
+              </label>
+              <label className="block">
+                <span className={labelCls}>Senha</span>
+                <input className={fieldCls} type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+              </label>
+              {error && (
+                <p className="text-[13.5px] text-[#ffb4ab]" role="alert">
+                  {error}
+                </p>
+              )}
+              <button
+                type="submit"
+                disabled={busy}
+                className="mt-2 inline-flex h-11 items-center rounded-full bg-white px-7 text-[14px] font-semibold text-black transition-opacity hover:opacity-85 disabled:opacity-60"
+              >
+                {busy ? "Aguarde…" : "Entrar"}
+              </button>
+              <p className="text-[12.5px] text-white/55">Esqueceu a senha? Fale com a agência.</p>
+            </form>
           </motion.div>
         </div>
       </main>

@@ -8,7 +8,7 @@ import { useTheme } from "next-themes";
 import { AnimatePresence, motion } from "motion/react";
 import { Bell, Check, ChevronsUpDown, LogOut, Monitor, Moon, MoreHorizontal, RotateCcw, Sun, Link2 } from "lucide-react";
 import { toast } from "sonner";
-import { cn } from "@/lib/utils";
+import { cn, USERNAME_DOMAIN } from "@/lib/utils";
 import { Logotype } from "@/components/logotype";
 import { NAV, TAB_BAR, type NavItem } from "@/lib/nav";
 import { useStore } from "@/lib/store";
@@ -166,7 +166,7 @@ function UserMenu({ compact }: { compact?: boolean }) {
       <Popover open={open} onClose={() => setOpen(false)} className={cn("w-64 p-1.5", compact ? "top-full right-0 mt-2" : "bottom-full left-0 mb-2")}>
         <div className="px-2.5 py-2">
           <p className="text-[14px] font-medium">{me.name}</p>
-          <p className="text-[12px] text-label-2">{me.email}</p>
+          <p className="text-[12px] text-label-2">{me.email.endsWith(`@${USERNAME_DOMAIN}`) ? me.email.split("@")[0] : me.email}</p>
           {session?.via === "link" && (
             <p className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-label-2">
               <Link2 className="size-3" /> Entrou pelo link de acesso rápido

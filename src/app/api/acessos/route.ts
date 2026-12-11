@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { loginEmail } from "@/lib/utils";
 
 /*
  * Gerenciamento de acessos (só agência). Roda no servidor com a chave secreta do
@@ -6,7 +7,14 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
  * logado; ele é conferido e só perfis da agência passam.
  */
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** Usuário de login: minúsculas, números, ponto, hífen e _, sem espaço. */
+const USERNAME = /^[a-z0-9._-]{3,32}$/;
+
+function checkPassword(p: string) {
+  if (p.length < 8) return "A senha precisa ter pelo menos 8 caracteres.";
+  if (p.length > 72) return "Senha longa demais (máximo 72).";
+  return null;
+}
 const COLORS = ["#9a7432", "#5e7a3a", "#af52de", "#ff9500", "#0071e3", "#b5655c", "#1f6b4f"];
 /** "Bloqueado" = banido no Supabase Auth por ~100 anos (reversível). */
 const BLOCK = "876000h";
@@ -74,13 +82,17 @@ export async function POST(req: Request) {
   if ("error" in auth) return fail(auth);
   const { sb } = auth;
 
-  const body = (await req.json().catch(() => null)) as { name?: string; email?: string; role?: string; clientId?: string; title?: string } | null;
+  const body = (await req.json().catch(() => null)) as { name?: string; username?: string; password?: string; role?: string; clientId?: string; title?: string } | null;
   const name = body?.name?.trim() ?? "";
-  const email = body?.email?.trim().toLowerCase() ?? "";
+  const username = body?.username?.trim().toLowerCase() ?? "";
+  const password = body?.password ?? "";
   const role = body?.role === "agency" ? "agency" : "client";
   const clientId = role === "client" ? body?.clientId?.trim() : undefined;
   if (name.length < 2 || name.length > 80) return fail({ error: "Informe o nome da pessoa (até 80 letras).", status: 400 });
-  if (!EMAIL.test(email) || email.length > 254) return fail({ error: "E-mail inválido.", status: 400 });
+  if (!USERNAME.test(username)) return fail({ error: "Usuário: de 3 a 32 letras minúsculas, números, ponto, hífen ou _ (sem espaço).", status: 400 });
+  const passError = checkPassword(password);
+  if (passError) return fail({ error: passError, status: 400 });
+  const email = loginEmail(username);
   if ((body?.title?.length ?? 0) > 80) return fail({ error: "Cargo muito longo.", status: 400 });
   if (role === "client") {
     if (!clientId) return fail({ error: "Escolha o cliente.", status: 400 });
@@ -89,7 +101,7 @@ export async function POST(req: Request) {
   }
 
   const { data: dup } = await sb.from("profiles").select("id").eq("email", email).maybeSingle();
-  if (dup) return fail({ error: "Esse e-mail já tem acesso.", status: 409 });
+  if (dup) return fail({ error: "Esse usuário já existe. Escolha outro.", status: 409 });
 
   // Reaproveita a conta do Auth se ela existir sem perfil (ex.: criada antes e removida do portal).
   let id: string | undefined;
@@ -101,10 +113,13 @@ export async function POST(req: Request) {
     if (data.users.length < 1000) break;
   }
   if (!id) {
-    const { data, error } = await sb.auth.admin.createUser({ email, email_confirm: true, user_metadata: { name } });
+    const { data, error } = await sb.auth.admin.createUser({ email, password, email_confirm: true, user_metadata: { name } });
     if (error || !data.user) return fail({ error: error?.message ?? "Não foi possível criar a conta.", status: 500 });
     id = data.user.id;
     created = true;
+  } else {
+    const { error } = await sb.auth.admin.updateUserById(id, { password, ban_duration: "none" });
+    if (error) return fail({ error: error.message, status: 500 });
   }
 
   const color = COLORS[Math.floor(Math.random() * COLORS.length)];
@@ -122,12 +137,23 @@ export async function PATCH(req: Request) {
   if ("error" in auth) return fail(auth);
   const { sb, uid } = auth;
 
-  const body = (await req.json().catch(() => null)) as { id?: string; action?: string } | null;
+  const body = (await req.json().catch(() => null)) as { id?: string; action?: string; password?: string } | null;
   const id = body?.id;
-  if (!id || (body?.action !== "block" && body?.action !== "unblock")) return fail({ error: "Pedido inválido.", status: 400 });
-  if (id === uid) return fail({ error: "Você não pode bloquear o próprio acesso.", status: 400 });
+  const action = body?.action;
+  if (!id || (action !== "block" && action !== "unblock" && action !== "password")) return fail({ error: "Pedido inválido.", status: 400 });
+  const { data: target } = await sb.from("profiles").select("id").eq("id", id).maybeSingle();
+  if (!target) return fail({ error: "Acesso não encontrado.", status: 404 });
 
-  const { error } = await sb.auth.admin.updateUserById(id, { ban_duration: body.action === "block" ? BLOCK : "none" });
+  if (action === "password") {
+    const passError = checkPassword(body?.password ?? "");
+    if (passError) return fail({ error: passError, status: 400 });
+    const { error } = await sb.auth.admin.updateUserById(id, { password: body!.password! });
+    if (error) return fail({ error: error.message, status: 500 });
+    return Response.json({ ok: true });
+  }
+
+  if (id === uid) return fail({ error: "Você não pode bloquear o próprio acesso.", status: 400 });
+  const { error } = await sb.auth.admin.updateUserById(id, { ban_duration: action === "block" ? BLOCK : "none" });
   if (error) return fail({ error: error.message, status: 500 });
   return Response.json({ ok: true });
 }

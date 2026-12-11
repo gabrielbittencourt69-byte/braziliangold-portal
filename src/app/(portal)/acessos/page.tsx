@@ -1,12 +1,11 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, Lock, LockOpen, Plus } from "lucide-react";
+import { Copy, KeyRound, Lock, LockOpen, Plus, Shuffle } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase/client";
 import type { Role } from "@/lib/types";
-import { USERNAME_DOMAIN } from "@/lib/utils";
 import { AgencyOnly } from "@/components/shell";
 import { Avatar, Button, Chip, Field, Group, Modal, PageHeader, Segmented, inputCls } from "@/components/kit";
 
@@ -43,14 +42,56 @@ async function api<T>(method: "GET" | "POST" | "PATCH", body?: unknown): Promise
   return json as T;
 }
 
+/** O login é o que vem antes do "@" do e-mail interno. */
+const usernameOf = (email: string) => email.split("@")[0];
+
+/** Senha fácil de ditar: sem letras parecidas (l/1, O/0). */
+function randomPassword() {
+  const chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789";
+  const buf = new Uint32Array(12);
+  crypto.getRandomValues(buf);
+  return Array.from(buf, (n) => chars[n % chars.length]).join("");
+}
+
+/** Sugere um usuário a partir do nome: "Juliana Prado" -> "juliana.prado". */
+const suggestUsername = (name: string) =>
+  name
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, ".")
+    .replace(/^\.+|\.+$/g, "")
+    .slice(0, 32);
+
 const fmt = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", year: "numeric" }) : null;
+
+async function copy(text: string, ok: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(ok);
+  } catch {
+    toast.error("Não foi possível copiar.");
+  }
+}
+
+function accessText(origin: string, p: { name: string; username: string; password?: string; brand?: string }) {
+  return [
+    `Olá, ${p.name.split(" ")[0]}! Seu acesso ao The Frame${p.brand ? `, a área da ${p.brand},` : ""} está pronto.`,
+    "",
+    `Site: ${origin}`,
+    `Usuário: ${p.username}`,
+    p.password ? `Senha: ${p.password}` : "Senha: a que combinamos",
+  ].join("\n");
+}
 
 function Acessos() {
   const { db, me, mode } = useStore();
   const remote = mode !== "local";
   const [list, setList] = useState<Access[] | null>(null);
   const [creating, setCreating] = useState(false);
+  const [changing, setChanging] = useState<Access | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const loading = remote && list === null;
 
@@ -63,7 +104,7 @@ function Acessos() {
     []
   );
 
-  /** Recarrega depois de criar ou bloquear. */
+  /** Recarrega depois de criar, bloquear ou trocar senha. */
   const load = useCallback(async () => {
     const r = await fetchList();
     if (r) setList(r.users);
@@ -94,6 +135,8 @@ function Acessos() {
     ...db.clients.map((c) => ({ key: c.id, title: c.name, people: people.filter((p) => p.role === "client" && p.clientId === c.id) })),
   ];
 
+  const brandOf = (p: Pick<Access, "role" | "clientId">) => (p.role === "client" ? db.clients.find((c) => c.id === p.clientId)?.name : undefined);
+
   const toggle = async (p: Access) => {
     setBusyId(p.id);
     try {
@@ -107,22 +150,11 @@ function Acessos() {
     }
   };
 
-  const copyInvite = async (p: Access) => {
-    const brand = p.role === "client" ? db.clients.find((c) => c.id === p.clientId)?.name : undefined;
-    const text = `Olá, ${p.name.split(" ")[0]}! Seu acesso ao The Frame${brand ? `, a área da ${brand},` : ""} está pronto.\n\n1. Abra ${window.location.origin}/login\n2. Toque em "Link de acesso" e digite ${p.email}\n3. Abra o e-mail que chegar e toque no link para entrar.`;
-    try {
-      await navigator.clipboard.writeText(text);
-      toast.success("Convite copiado. Cole no WhatsApp ou e-mail da pessoa.");
-    } catch {
-      toast.error("Não foi possível copiar.");
-    }
-  };
-
   return (
     <>
       <PageHeader
         title="Acessos"
-        subtitle="Quem entra no portal de cada cliente. A pessoa entra com o próprio e-mail, pela aba Link de acesso, sem senha."
+        subtitle="Você cria o usuário e a senha de cada pessoa. Ninguém se cadastra sozinho e nenhum e-mail é enviado."
         actions={
           <Button size="sm" variant="primary" onClick={() => setCreating(true)} disabled={!remote}>
             <Plus /> Novo acesso
@@ -132,7 +164,7 @@ function Acessos() {
 
       {!remote && (
         <p className="mb-8 border-l-2 border-hairline pl-4 text-[14px] text-label-2">
-          Criar e bloquear acessos funciona quando o portal está ligado ao Supabase. Aqui você vê as pessoas de exemplo.
+          Criar, bloquear e trocar senhas funciona quando o The Frame está ligado ao Supabase. Aqui você vê as pessoas de exemplo.
         </p>
       )}
 
@@ -154,7 +186,7 @@ function Acessos() {
                         {p.id === me?.id && <span className="ml-2 text-[12px] font-normal text-label-3">(você)</span>}
                       </p>
                       <p className="truncate text-[13px] text-label-2">
-                        {p.email.endsWith(`@${USERNAME_DOMAIN}`) ? `usuário ${p.email.split("@")[0]}` : p.email}
+                        usuário <span className="font-mono text-[12.5px] text-label">{usernameOf(p.email)}</span>
                         {p.title ? ` · ${p.title}` : ""}
                       </p>
                     </div>
@@ -168,9 +200,17 @@ function Acessos() {
                       ) : null}
                     </div>
                     {remote && (
-                      <div className="flex w-full items-center gap-2 sm:w-auto">
-                        <Button size="sm" variant="plain" onClick={() => copyInvite(p)} title="Copiar mensagem de convite">
-                          <Copy /> Convite
+                      <div className="flex w-full flex-wrap items-center gap-1 sm:w-auto">
+                        <Button
+                          size="sm"
+                          variant="plain"
+                          title="Copiar site e usuário"
+                          onClick={() => copy(accessText(window.location.origin, { name: p.name, username: usernameOf(p.email), brand: brandOf(p) }), "Dados de acesso copiados.")}
+                        >
+                          <Copy /> Copiar
+                        </Button>
+                        <Button size="sm" variant="plain" onClick={() => setChanging(p)}>
+                          <KeyRound /> Senha
                         </Button>
                         {p.id !== me?.id && (
                           <Button size="sm" variant={p.blocked ? "secondary" : "plain"} onClick={() => toggle(p)} disabled={busyId === p.id}>
@@ -200,19 +240,42 @@ function Acessos() {
         onClose={() => setCreating(false)}
         onCreated={async (p) => {
           setCreating(false);
+          await copy(accessText(window.location.origin, { ...p, brand: brandOf(p) }), "Acesso criado. Site, usuário e senha copiados para você enviar.");
           await load();
-          await copyInvite(p);
         }}
       />
+      <ChangePassword person={changing} onClose={() => setChanging(null)} />
     </>
   );
 }
 
-function NewAccess({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (p: Access) => void }) {
+/** Campo de senha com botão para gerar uma senha forte. */
+function PasswordInput({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="flex gap-2">
+      <input className={`${inputCls} font-mono`} type="text" autoComplete="new-password" spellCheck={false} value={value} onChange={(e) => onChange(e.target.value)} required minLength={8} maxLength={72} />
+      <Button type="button" size="md" variant="secondary" onClick={() => onChange(randomPassword())} title="Gerar senha forte">
+        <Shuffle /> Gerar
+      </Button>
+    </div>
+  );
+}
+
+function NewAccess({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: (p: { name: string; username: string; password: string; role: Role; clientId?: string }) => void;
+}) {
   const { db, client } = useStore();
   const [role, setRole] = useState<Role>("client");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
+  const [usernameTouched, setUsernameTouched] = useState(false);
+  const [password, setPassword] = useState(randomPassword);
   const [title, setTitle] = useState("");
   const [clientId, setClientId] = useState(client?.id ?? db.clients[0]?.id ?? "");
   const [busy, setBusy] = useState(false);
@@ -220,7 +283,9 @@ function NewAccess({ open, onClose, onCreated }: { open: boolean; onClose: () =>
 
   const reset = () => {
     setName("");
-    setEmail("");
+    setUsername("");
+    setUsernameTouched(false);
+    setPassword(randomPassword());
     setTitle("");
     setError("");
   };
@@ -230,9 +295,9 @@ function NewAccess({ open, onClose, onCreated }: { open: boolean; onClose: () =>
     setError("");
     setBusy(true);
     try {
-      const r = await api<{ id: string }>("POST", { name, email, role, clientId: role === "client" ? clientId : undefined, title });
-      toast.success(`Acesso de ${name.trim()} criado.`);
-      onCreated({ id: r.id, name: name.trim(), email: email.trim().toLowerCase(), role, clientId: role === "client" ? clientId : undefined, title, color: "", blocked: false, lastSignInAt: null });
+      const cid = role === "client" ? clientId : undefined;
+      await api("POST", { name, username, password, role, clientId: cid, title });
+      onCreated({ name: name.trim(), username: username.trim().toLowerCase(), password, role, clientId: cid });
       reset();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Não foi possível criar.");
@@ -279,20 +344,101 @@ function NewAccess({ open, onClose, onCreated }: { open: boolean; onClose: () =>
           </Field>
         )}
         <Field label="Nome">
-          <input className={inputCls} value={name} onChange={(e) => setName(e.target.value)} required minLength={2} placeholder="Nome da pessoa" />
+          <input
+            className={inputCls}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              if (!usernameTouched) setUsername(suggestUsername(e.target.value));
+            }}
+            required
+            minLength={2}
+            maxLength={80}
+            placeholder="Nome da pessoa"
+          />
         </Field>
-        <Field label="E-mail" hint="É por ele que a pessoa recebe o link para entrar.">
-          <input className={inputCls} type="email" value={email} onChange={(e) => setEmail(e.target.value)} required placeholder="pessoa@empresa.com.br" />
+        <Field label="Usuário" hint="Minúsculas, números, ponto ou hífen, sem espaço. É o que a pessoa digita para entrar.">
+          <input
+            className={`${inputCls} font-mono`}
+            value={username}
+            onChange={(e) => {
+              setUsernameTouched(true);
+              setUsername(e.target.value.toLowerCase().replace(/\s/g, ""));
+            }}
+            required
+            pattern="[a-z0-9._\-]{3,32}"
+            autoCapitalize="none"
+            spellCheck={false}
+            placeholder="juliana.prado"
+          />
+        </Field>
+        <Field label="Senha" hint="Mínimo de 8 caracteres. Use Gerar para uma senha forte.">
+          <PasswordInput value={password} onChange={setPassword} />
         </Field>
         <Field label="Cargo (opcional)">
-          <input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={role === "client" ? "Ex.: Marketing" : "Ex.: Designer"} />
+          <input className={inputCls} value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder={role === "client" ? "Ex.: Marketing" : "Ex.: Designer"} />
         </Field>
         {error && (
           <p className="text-[13.5px] text-danger" role="alert">
             {error}
           </p>
         )}
-        <p className="text-[12.5px] text-label-3">Depois de criar, a mensagem de convite é copiada para você enviar à pessoa.</p>
+        <p className="text-[12.5px] text-label-3">Ao criar, site, usuário e senha são copiados para você mandar à pessoa. A senha não fica visível depois.</p>
+      </form>
+    </Modal>
+  );
+}
+
+function ChangePassword({ person, onClose }: { person: Access | null; onClose: () => void }) {
+  const { db } = useStore();
+  const [password, setPassword] = useState(randomPassword);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!person) return;
+    setError("");
+    setBusy(true);
+    try {
+      await api("PATCH", { id: person.id, action: "password", password });
+      const brand = person.role === "client" ? db.clients.find((c) => c.id === person.clientId)?.name : undefined;
+      await copy(accessText(window.location.origin, { name: person.name, username: usernameOf(person.email), password, brand }), `Senha de ${person.name} trocada e copiada.`);
+      setPassword(randomPassword());
+      onClose();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Não foi possível trocar.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      open={!!person}
+      onClose={onClose}
+      title={person ? `Nova senha · ${person.name}` : "Nova senha"}
+      size="sm"
+      footer={
+        <>
+          <Button variant="plain" onClick={onClose}>
+            Cancelar
+          </Button>
+          <Button variant="primary" type="submit" form="nova-senha" disabled={busy}>
+            {busy ? "Salvando…" : "Trocar senha"}
+          </Button>
+        </>
+      }
+    >
+      <form id="nova-senha" onSubmit={submit} className="space-y-5">
+        <Field label="Nova senha" hint="A senha antiga deixa de funcionar na hora.">
+          <PasswordInput value={password} onChange={setPassword} />
+        </Field>
+        {error && (
+          <p className="text-[13.5px] text-danger" role="alert">
+            {error}
+          </p>
+        )}
       </form>
     </Modal>
   );
