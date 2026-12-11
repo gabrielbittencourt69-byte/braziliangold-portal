@@ -46,7 +46,7 @@ function Clientes() {
         <Empty title="Nenhum cliente ainda" text="Cadastre o primeiro cliente para começar." />
       ) : (
         <div className="overflow-hidden tile">
-          <div className="hidden grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_136px] gap-4 border-b border-hairline px-5 py-2.5 text-[12px] font-medium text-label-2 md:grid">
+          <div className="hidden grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_72px] gap-4 border-b border-hairline px-5 py-2.5 text-[12px] font-medium text-label-2 md:grid">
             <span>Cliente</span>
             <span>Pendências</span>
             <span>Atrasos</span>
@@ -74,7 +74,7 @@ function Clientes() {
                 tabIndex={0}
                 onClick={enter}
                 onKeyDown={(e) => e.key === "Enter" && enter()}
-                className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_136px] items-center gap-4 border-hairline px-5 py-4 text-left transition-colors hover:bg-fill/60 md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_136px] [&:not(:last-child)]:border-b"
+                className="grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_72px] items-center gap-4 border-hairline px-5 py-4 text-left transition-colors hover:bg-fill/60 md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_72px] [&:not(:last-child)]:border-b"
               >
                 <div className="flex min-w-0 items-center gap-3">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full font-serif text-[15px] text-white" style={{ background: c.brandColor }}>
@@ -83,12 +83,42 @@ function Clientes() {
                   <div className="min-w-0">
                     <p className="truncate text-[15px] font-medium">{c.name}</p>
                     <p className="truncate text-[13px] text-label-2">
-                      @{c.handle} · {c.segment} · {tabs.blocked ? `${tabs.open + 1}/${tabs.total + 1} abas · ` : ""}
-                      <span className={iframe.blocked ? "text-danger" : undefined}>ImageFrame {iframe.label.toLowerCase()}</span>
+                      @{c.handle} · {c.segment}
                     </p>
                     <p className="mt-1 text-[13px] text-label-2 md:hidden">
                       {pending.length} pendentes, {late} atrasadas, {d.total}/{d.contracted} entregas
                     </p>
+                    {/* Controles da agência, com nome, para ficarem fáceis de achar. */}
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setTabbing(c);
+                        }}
+                        className={cn(
+                          "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors hover:bg-fill",
+                          tabs.blocked ? "border-label-3 text-label" : "border-hairline text-label-2"
+                        )}
+                      >
+                        {tabs.blocked ? <Lock className="size-3.5" /> : <PanelsTopLeft className="size-3.5" />}
+                        Liberar abas · {tabs.open + 1}/{tabs.total + 1}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setFraming(c);
+                        }}
+                        className={cn(
+                          "inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors hover:bg-fill",
+                          iframe.blocked ? "border-danger text-danger" : "border-hairline text-label-2"
+                        )}
+                      >
+                        {iframe.blocked ? <Ban className="size-3.5" /> : <Aperture className="size-3.5" />}
+                        ImageFrame · {iframe.label.toLowerCase()}
+                      </button>
+                    </div>
                   </div>
                 </div>
                 <span className="hidden text-[15px] tabular-nums md:block">{pending.length}</span>
@@ -108,37 +138,6 @@ function Clientes() {
                   {health.label}
                 </span>
                 <span className="flex items-center justify-end gap-1">
-                  <button
-                    type="button"
-                    title={`Abas de ${c.name}: ${tabs.open + 1} de ${tabs.total + 1} liberadas`}
-                    aria-label={`Abas de ${c.name}: ${tabs.open + 1} de ${tabs.total + 1} liberadas`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setTabbing(c);
-                    }}
-                    className={cn(
-                      "relative grid size-8 place-items-center rounded-[4px] transition-colors hover:bg-fill hover:text-label",
-                      tabs.blocked ? "text-label-2" : "text-label-3"
-                    )}
-                  >
-                    <PanelsTopLeft className="size-4" />
-                    {tabs.blocked > 0 && <Lock className="absolute right-0.5 bottom-0.5 size-2.5" />}
-                  </button>
-                  <button
-                    type="button"
-                    title={`ImageFrame de ${c.name}: ${iframe.label}`}
-                    aria-label={`ImageFrame de ${c.name}: ${iframe.label}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setFraming(c);
-                    }}
-                    className={cn(
-                      "grid size-8 place-items-center rounded-[4px] transition-colors hover:bg-fill hover:text-label",
-                      iframe.blocked ? "text-danger" : "text-label-3"
-                    )}
-                  >
-                    {iframe.blocked ? <Ban className="size-4" /> : <Aperture className="size-4" />}
-                  </button>
                   <button
                     type="button"
                     title={`Remover ${c.name}`}
