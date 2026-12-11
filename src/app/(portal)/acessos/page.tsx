@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase/client";
 import type { Role } from "@/lib/types";
+import { USERNAME_DOMAIN } from "@/lib/utils";
 import { AgencyOnly } from "@/components/shell";
 import { Avatar, Button, Chip, Field, Group, Modal, PageHeader, Segmented, inputCls } from "@/components/kit";
 
@@ -153,7 +154,7 @@ function Acessos() {
                         {p.id === me?.id && <span className="ml-2 text-[12px] font-normal text-label-3">(você)</span>}
                       </p>
                       <p className="truncate text-[13px] text-label-2">
-                        {p.email}
+                        {p.email.endsWith(`@${USERNAME_DOMAIN}`) ? `usuário ${p.email.split("@")[0]}` : p.email}
                         {p.title ? ` · ${p.title}` : ""}
                       </p>
                     </div>

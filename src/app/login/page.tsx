@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { useStore } from "@/lib/store";
 import { markEntry } from "@/components/route-loader";
-import { safeNext } from "@/lib/utils";
+import { loginEmail, safeNext } from "@/lib/utils";
 
 // Campos "sobre o cromo": texto branco, só a linha de baixo, sem caixa.
 const fieldCls =
@@ -42,8 +42,9 @@ export default function LoginPage() {
     setBusy(true);
     try {
       if (mode === "senha") {
-        if (await login(email, password)) go();
-        else setError("E-mail ou senha incorretos.");
+        // Aceita e-mail ou nome de usuário (ex.: o administrador).
+        if (await login(loginEmail(email), password)) go();
+        else setError("Usuário, e-mail ou senha incorretos.");
       } else {
         const r = await requestMagicLink(email, nextPath());
         if (r.ok) setSentLink(r.demoHref ?? null);
@@ -136,8 +137,19 @@ export default function LoginPage() {
             ) : (
               <form onSubmit={submit} className="mt-6 space-y-5">
                 <label className="block">
-                  <span className={labelCls}>E-mail</span>
-                  <input className={fieldCls} type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="voce@empresa.com.br" />
+                  <span className={labelCls}>{mode === "senha" ? "E-mail ou usuário" : "E-mail"}</span>
+                  {/* Na senha aceita também nome de usuário; no link precisa ser um e-mail de verdade. */}
+                  <input
+                    className={fieldCls}
+                    type={mode === "senha" ? "text" : "email"}
+                    autoComplete={mode === "senha" ? "username" : "email"}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="voce@empresa.com.br"
+                  />
                 </label>
                 {mode === "senha" && (
                   <label className="block">
