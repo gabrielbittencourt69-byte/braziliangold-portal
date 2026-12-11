@@ -7,8 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "seed": "tsx scripts/seed-supabase.ts",
-    "admin": "tsx scripts/create-admin.ts"
+    "seed": "tsx scripts/seed-supabase.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

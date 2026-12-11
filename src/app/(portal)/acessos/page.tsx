@@ -29,18 +29,47 @@ export default function AcessosPage() {
   );
 }
 
-/** Chama a rota do servidor com o token de quem está logado. */
-async function api<T>(method: "GET" | "POST" | "PATCH", body?: unknown): Promise<T> {
-  const { data } = await supabase().auth.getSession();
-  const res = await fetch("/api/acessos", {
-    method,
-    headers: { "content-type": "application/json", authorization: `Bearer ${data.session?.access_token ?? ""}` },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const json = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error((json as { error?: string }).error || "Não foi possível concluir.");
-  return json as T;
+/**
+ * Funções do banco (supabase/migrations/0004_acessos.sql). Só a agência consegue usá-las:
+ * o próprio banco confere, então nenhuma chave secreta fica no site.
+ */
+async function rpc<T>(fn: string, args?: Record<string, unknown>): Promise<T> {
+  const { data, error } = await supabase().rpc(fn, args);
+  if (error) throw new Error(error.message || "Não foi possível concluir.");
+  return data as T;
 }
+
+interface AccessRow {
+  id: string;
+  name: string;
+  email: string;
+  role: Role;
+  client_id: string | null;
+  title: string | null;
+  color: string;
+  blocked: boolean;
+  last_sign_in_at: string | null;
+}
+
+const api = {
+  list: async (): Promise<{ users: Access[] }> => ({
+    users: (await rpc<AccessRow[]>("access_list")).map((r) => ({
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      role: r.role,
+      clientId: r.client_id ?? undefined,
+      title: r.title ?? undefined,
+      color: r.color,
+      blocked: r.blocked,
+      lastSignInAt: r.last_sign_in_at,
+    })),
+  }),
+  create: (p: { name: string; username: string; password: string; role: Role; clientId?: string; title: string }) =>
+    rpc("access_create", { p_username: p.username, p_password: p.password, p_name: p.name, p_role: p.role, p_client: p.clientId ?? null, p_title: p.title }),
+  block: (id: string, block: boolean) => rpc("access_block", { p_id: id, p_block: block }),
+  password: (id: string, password: string) => rpc("access_set_password", { p_id: id, p_password: password }),
+};
 
 /** O login é o que vem antes do "@" do e-mail interno. */
 const usernameOf = (email: string) => email.split("@")[0];
@@ -97,7 +126,7 @@ function Acessos() {
 
   const fetchList = useCallback(
     () =>
-      api<{ users: Access[] }>("GET").catch((e) => {
+      api.list().catch((e) => {
         toast.error("Não foi possível carregar os acessos", { description: e instanceof Error ? e.message : undefined });
         return null;
       }),
@@ -140,7 +169,7 @@ function Acessos() {
   const toggle = async (p: Access) => {
     setBusyId(p.id);
     try {
-      await api("PATCH", { id: p.id, action: p.blocked ? "unblock" : "block" });
+      await api.block(p.id, !p.blocked);
       toast.success(p.blocked ? `${p.name} pode entrar de novo.` : `Acesso de ${p.name} bloqueado.`);
       await load();
     } catch (e) {
@@ -296,7 +325,7 @@ function NewAccess({
     setBusy(true);
     try {
       const cid = role === "client" ? clientId : undefined;
-      await api("POST", { name, username, password, role, clientId: cid, title });
+      await api.create({ name, username, password, role, clientId: cid, title });
       onCreated({ name: name.trim(), username: username.trim().toLowerCase(), password, role, clientId: cid });
       reset();
     } catch (err) {
@@ -401,7 +430,7 @@ function ChangePassword({ person, onClose }: { person: Access | null; onClose: (
     setError("");
     setBusy(true);
     try {
-      await api("PATCH", { id: person.id, action: "password", password });
+      await api.password(person.id, password);
       const brand = person.role === "client" ? db.clients.find((c) => c.id === person.clientId)?.name : undefined;
       await copy(accessText(window.location.origin, { name: person.name, username: usernameOf(person.email), password, brand }), `Senha de ${person.name} trocada e copiada.`);
       setPassword(randomPassword());
