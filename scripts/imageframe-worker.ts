@@ -113,9 +113,16 @@ async function signIn(sb: SupabaseClient) {
 // ---------------------------------------------------------------------------
 
 function codexEntry() {
-  const root = execSync("npm root -g", { encoding: "utf8" }).trim();
-  const js = join(root, "@openai", "codex", "bin", "codex.js");
-  if (!existsSync(js)) throw new Error("Codex CLI não encontrado. Instale com: npm install -g @openai/codex");
+  const roots: string[] = [];
+  if (process.env.APPDATA) roots.push(join(process.env.APPDATA, "npm", "node_modules"));
+  for (const cmd of ["npm root -g", "npm root --location=global"]) {
+    try {
+      roots.push(execSync(cmd, { encoding: "utf8", env: { ...process.env, npm_config_prefix: "" } }).trim());
+    } catch {}
+  }
+  roots.push("/usr/local/lib/node_modules", "/opt/homebrew/lib/node_modules");
+  const js = roots.map((r) => join(r, "@openai", "codex", "bin", "codex.js")).find((p) => existsSync(p));
+  if (!js) throw new Error("Codex CLI não encontrado. Instale com: npm install -g @openai/codex");
   return js;
 }
 
