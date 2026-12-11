@@ -45,7 +45,7 @@ export const NAV: NavItem[] = [
   { href: "/insights", label: "Insights IA", short: "Insights", icon: Sparkles, phase: 2 },
   { href: "/relatorios", label: "Relatórios", icon: FileText, phase: 2 },
   { href: "/marca", label: "Marca", icon: Palette, phase: 2 },
-  { href: "/ideias", label: "Ideias e Referências", short: "Ideias", icon: Lightbulb, phase: 2 },
+  { href: "/ideias", label: "Ideias e Referências", short: "Ideias", icon: Lightbulb },
   { href: "/geral", label: "Visão geral", icon: LayoutGrid, agencyOnly: true },
   { href: "/clientes", label: "Clientes", icon: Building2, agencyOnly: true },
   { href: "/acessos", label: "Acessos", icon: KeyRound, agencyOnly: true },

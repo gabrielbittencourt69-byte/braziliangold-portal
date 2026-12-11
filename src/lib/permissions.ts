@@ -26,9 +26,13 @@ export type Perm =
   | "reports.download"
   | "requests.create" // pedir arte na aba Pedido
   | "requests.manage" // mudar a situação dos pedidos
-  | "access.manage"; // criar, bloquear e liberar acessos
+  | "access.manage" // criar, bloquear e liberar acessos
+  | "ideas.create" // sugerir ideias e guardar referências
+  | "ideas.manage"; // levar para a Produção, arquivar, apagar de qualquer um
 
 const ALL: Perm[] = [
+  "ideas.create",
+  "ideas.manage",
   "access.manage",
   "requests.create",
   "requests.manage",
@@ -63,6 +67,7 @@ export const ROLE_PERMS: Record<Role, ReadonlySet<Perm>> = {
     "watermark.config",
     "reports.download",
     "requests.create",
+    "ideas.create",
   ]),
 };
 

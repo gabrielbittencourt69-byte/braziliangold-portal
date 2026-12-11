@@ -20,6 +20,7 @@ export function emptyDb(): Db {
     magicLinks: [],
     notices: [],
     requests: [],
+    ideas: [],
   };
 }
 
@@ -46,12 +47,13 @@ export async function fetchAll(sb: SupabaseClient): Promise<Db> {
   db.posts.sort((a, b) => a.date.localeCompare(b.date));
   db.catalog.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   db.requests.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  db.ideas.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   await signAll(sb, db);
   return db;
 }
 
 /** Tabelas em que o cliente escreve direto (o resto passa pelas funções do banco). */
-const CLIENT_WRITABLE = new Set<TableKey>(["catalog", "specialDates", "requests"]);
+const CLIENT_WRITABLE = new Set<TableKey>(["catalog", "specialDates", "requests", "ideas"]);
 
 /**
  * Envia ao Supabase a diferença entre dois estados do Db.

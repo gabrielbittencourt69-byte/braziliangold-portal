@@ -197,7 +197,32 @@ export type NotificationType =
   | "aprovado"
   | "publicado"
   | "catalogo"
-  | "pedido";
+  | "pedido"
+  | "ideia";
+
+/** Ideias e Referências: pauta sugerida ou inspiração guardada. */
+export type IdeaKind = "ideia" | "referencia";
+/** nova: aguardando a agência · producao: virou card na Produção · arquivada: guardada sem uso. */
+export type IdeaStatus = "nova" | "producao" | "arquivada";
+
+export interface Idea {
+  id: string;
+  clientId: string;
+  kind: IdeaKind;
+  title: string;
+  note: string;
+  /** Referência: link de post, perfil ou site (inclusive concorrentes). */
+  url?: string;
+  /** Referência: imagem enviada (print, foto, moodboard). */
+  src?: MediaSrc;
+  /** Ideia: data sugerida para publicar (YYYY-MM-DD). */
+  date?: string;
+  status: IdeaStatus;
+  /** Card criado na Produção a partir desta ideia. */
+  postId?: string;
+  createdAt: string;
+  createdBy: string;
+}
 
 /** Situação de um pedido de arte: a agência avança, o cliente acompanha. */
 export type RequestStatus = "novo" | "producao" | "entregue";
@@ -259,6 +284,7 @@ export interface Db {
   magicLinks: MagicLink[];
   notices: Notice[];
   requests: ArtRequest[];
+  ideas: Idea[];
 }
 
 export interface Session {

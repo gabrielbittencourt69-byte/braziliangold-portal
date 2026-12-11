@@ -21,6 +21,8 @@ import type {
   ArtRequest,
   AuditAction,
   CatalogItem,
+  Idea,
+  IdeaStatus,
   Client,
   Db,
   Frame,
@@ -129,7 +131,13 @@ interface Ctx {
   newVersion: (postId: string, data: { caption: string; newArt: boolean; images?: MediaSrc[]; note?: string }) => void;
   reschedule: (postId: string, dateIso: string) => void;
   moveCard: (postId: string, column: KanbanColumn) => void;
-  createPost: (data: Pick<Post, "title" | "network" | "format" | "date" | "assigneeId" | "clientId"> & { column?: KanbanColumn }) => void;
+  createPost: (data: Pick<Post, "title" | "network" | "format" | "date" | "assigneeId" | "clientId"> & { column?: KanbanColumn }) => string;
+  /** Ideias e Referências: cliente e agência sugerem; o outro lado é avisado. */
+  addIdea: (i: Pick<Idea, "kind" | "title" | "note" | "url" | "src" | "date">) => void;
+  /** Agência: vira card na coluna Ideia da Produção; o cliente é avisado. */
+  ideaToProduction: (id: string) => void;
+  setIdeaStatus: (id: string, status: IdeaStatus) => void;
+  removeIdea: (id: string) => void;
   setDeadline: (postId: string, iso: string) => void;
   linkProducts: (postId: string, productIds: string[]) => void;
   addSpecialDate: (d: Omit<SpecialDate, "id" | "kind" | "clientId">) => void;
@@ -588,6 +596,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             notifications: d.notifications.filter((n) => n.clientId !== id && !people.has(n.userId)),
             notices: keep(d.notices),
             requests: keep(d.requests),
+            ideas: keep(d.ideas),
           };
         },
         // No banco, uma função apaga tudo de uma vez (inclusive as contas de login).
@@ -813,6 +822,71 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         audit: [],
       };
       commit((d) => ({ ...d, posts: [...d.posts, post] }));
+      return post.id;
+    },
+    [guard, me, commit]
+  );
+
+  const addIdea: Ctx["addIdea"] = useCallback(
+    (i) => {
+      if (!client || !me) return;
+      guard("ideas.create", client.id);
+      const idea: Idea = { ...i, id: uid("id-"), clientId: client.id, status: "nova", createdAt: new Date().toISOString(), createdBy: me.id };
+      const what = idea.kind === "ideia" ? "Nova ideia" : "Nova referência";
+      const title = me.role === "client" ? `${what} de ${me.name}` : `${what} da agência`;
+      const body = [idea.title, idea.note].filter(Boolean).join(": ").slice(0, 300);
+      const to = me.role === "client" ? "agency" : "client";
+      commit(
+        (d) => notify({ ...d, ideas: [idea, ...d.ideas] }, client.id, to, "ideia", title, body, "/ideias"),
+        // O cliente não grava notificações direto: o banco avisa a agência.
+        me.role === "client"
+          ? { rpc: (sb) => sb.rpc("notify_side", { p_client: client.id, p_to: "agency", p_type: "ideia", p_title: title, p_body: body, p_href: "/ideias" }) }
+          : undefined
+      );
+    },
+    [guard, client, me, commit]
+  );
+
+  const ideaToProduction: Ctx["ideaToProduction"] = useCallback(
+    (id) => {
+      const idea = dbRef.current?.ideas.find((x) => x.id === id);
+      if (!idea || idea.postId) return;
+      guard("ideas.manage", idea.clientId);
+      const when = idea.date ? new Date(`${idea.date}T10:00:00`) : new Date(Date.now() + 7 * 24 * HOUR);
+      if (when.getTime() < Date.now()) when.setTime(Date.now() + 7 * 24 * HOUR);
+      const postId = createPost({ clientId: idea.clientId, title: idea.title, network: "instagram", format: "imagem", date: when.toISOString(), assigneeId: me?.id ?? "", column: "ideia" });
+      commit((d) =>
+        notify(
+          { ...d, ideas: d.ideas.map((x) => (x.id === id ? { ...x, status: "producao", postId } : x)) },
+          idea.clientId,
+          "client",
+          "ideia",
+          "Sua ideia entrou em produção",
+          idea.title,
+          "/ideias"
+        )
+      );
+    },
+    [guard, me, createPost, commit]
+  );
+
+  const setIdeaStatus: Ctx["setIdeaStatus"] = useCallback(
+    (id, status) => {
+      const idea = dbRef.current?.ideas.find((x) => x.id === id);
+      if (!idea || idea.status === status) return;
+      guard("ideas.manage", idea.clientId);
+      commit((d) => ({ ...d, ideas: d.ideas.map((x) => (x.id === id ? { ...x, status } : x)) }));
+    },
+    [guard, commit]
+  );
+
+  const removeIdea: Ctx["removeIdea"] = useCallback(
+    (id) => {
+      const idea = dbRef.current?.ideas.find((x) => x.id === id);
+      if (!idea || !me) return;
+      if (!(idea.createdBy === me.id || roleCan(me.role, "ideas.manage"))) throw new PermissionError("ideas.delete");
+      guard("ideas.create", idea.clientId);
+      commit((d) => ({ ...d, ideas: d.ideas.filter((x) => x.id !== id) }));
     },
     [guard, me, commit]
   );
@@ -1016,6 +1090,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         reschedule,
         moveCard,
         createPost,
+        addIdea,
+        ideaToProduction,
+        setIdeaStatus,
+        removeIdea,
         setDeadline,
         linkProducts,
         addSpecialDate,

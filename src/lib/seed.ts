@@ -16,7 +16,7 @@ import type {
   Product,
 } from "./types";
 
-export const DB_VERSION = 9;
+export const DB_VERSION = 10;
 
 /**
  * Contas de demonstração (somente para o protótipo local).
@@ -412,6 +412,12 @@ export function buildSeed(): Db {
     requests: [
       { id: "rq-1", clientId: BG, requesterName: "Juliana Prado", interests: ["Stories", "Campanhas"], message: "Sequência de stories para o frete grátis de Natal, com contagem regressiva até 20/12.", confidential: false, status: "producao", createdAt: inHours(-28), createdBy: "u-juliana" },
       { id: "rq-2", clientId: BG, requesterName: "Juliana Prado", interests: ["Fotografia de produto"], message: "Fotos do Anel Solitário Aurora em fundo verde para o site.", confidential: false, status: "entregue", createdAt: inHours(-120), createdBy: "u-juliana" },
+    ],
+    ideas: [
+      { id: "id-1", clientId: BG, kind: "ideia", title: "Reels: como saber se o ouro é 18K", note: "Muita cliente pergunta na loja. Dá para mostrar o teste do ímã e a marcação 750 no fecho.", date: ymd(addDays(new Date(), 12)), status: "nova", createdAt: inHours(-6), createdBy: "u-juliana" },
+      { id: "id-2", clientId: BG, kind: "referencia", title: "Fundo verde com luz dura", note: "Gosto desse contraste para a Coleção Aurora.", src: A(19), status: "nova", createdAt: inHours(-20), createdBy: "u-juliana" },
+      { id: "id-3", clientId: BG, kind: "referencia", title: "Carrossel de presentes por faixa de preço", note: "Formato que funcionou bem em outra joalheria: um preço por slide.", url: "https://www.instagram.com/", status: "producao", postId: "p5", createdAt: inHours(-70), createdBy: "u-marina" },
+      { id: "id-4", clientId: BG, kind: "ideia", title: "Dia dos Namorados: gravação de iniciais", note: "Promoção de gravação grátis nas alianças.", status: "arquivada", createdAt: inHours(-160), createdBy: "u-rafael" },
     ],
   };
 }
