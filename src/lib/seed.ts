@@ -16,7 +16,7 @@ import type {
   Product,
 } from "./types";
 
-export const DB_VERSION = 10;
+export const DB_VERSION = 11;
 
 /**
  * Contas de demonstração (somente para o protótipo local).
@@ -419,5 +419,6 @@ export function buildSeed(): Db {
       { id: "id-3", clientId: BG, kind: "referencia", title: "Carrossel de presentes por faixa de preço", note: "Formato que funcionou bem em outra joalheria: um preço por slide.", url: "https://www.instagram.com/", status: "producao", postId: "p5", createdAt: inHours(-70), createdBy: "u-marina" },
       { id: "id-4", clientId: BG, kind: "ideia", title: "Dia dos Namorados: gravação de iniciais", note: "Promoção de gravação grátis nas alianças.", status: "arquivada", createdAt: inHours(-160), createdBy: "u-rafael" },
     ],
+    creations: [],
   };
 }

@@ -38,6 +38,24 @@ export interface Client {
   watermark: Watermark;
   /** Escopo mensal contratado (detalhado em Contratos na Fase 2). */
   scope: { feed: number; stories: number; reels: number };
+  /** Criar: quantas imagens com IA as pessoas do cliente podem gerar por mês. */
+  aiLimit?: number;
+}
+
+export type CreationSize = "1024x1024" | "1024x1536" | "1536x1024";
+
+/** Criar: uma imagem gerada por IA dentro de uma conversa (thread). */
+export interface Creation {
+  id: string;
+  clientId: string;
+  threadId: string;
+  prompt: string;
+  size: CreationSize;
+  src?: MediaSrc;
+  sourceKind?: "ideia" | "pedido";
+  sourceId?: string;
+  createdAt: string;
+  createdBy: string;
 }
 
 export type Network = "instagram" | "facebook" | "tiktok";
@@ -285,6 +303,7 @@ export interface Db {
   notices: Notice[];
   requests: ArtRequest[];
   ideas: Idea[];
+  creations: Creation[];
 }
 
 export interface Session {

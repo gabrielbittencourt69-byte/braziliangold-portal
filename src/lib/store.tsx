@@ -138,6 +138,10 @@ interface Ctx {
   ideaToProduction: (id: string) => void;
   setIdeaStatus: (id: string, status: IdeaStatus) => void;
   removeIdea: (id: string) => void;
+  /** Criar: só a agência apaga imagens geradas. */
+  removeCreation: (id: string) => void;
+  /** Recarrega tudo do servidor (ex.: depois de gerar uma imagem no Criar). */
+  refresh: () => Promise<void>;
   setDeadline: (postId: string, iso: string) => void;
   linkProducts: (postId: string, productIds: string[]) => void;
   addSpecialDate: (d: Omit<SpecialDate, "id" | "kind" | "clientId">) => void;
@@ -597,6 +601,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             notices: keep(d.notices),
             requests: keep(d.requests),
             ideas: keep(d.ideas),
+            creations: keep(d.creations),
           };
         },
         // No banco, uma função apaga tudo de uma vez (inclusive as contas de login).
@@ -880,6 +885,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [guard, commit]
   );
 
+  const removeCreation: Ctx["removeCreation"] = useCallback(
+    (id) => {
+      const c = dbRef.current?.creations.find((x) => x.id === id);
+      if (!c) return;
+      guard("ideas.manage", c.clientId);
+      commit((d) => ({ ...d, creations: d.creations.filter((x) => x.id !== id) }));
+    },
+    [guard, commit]
+  );
+
   const removeIdea: Ctx["removeIdea"] = useCallback(
     (id) => {
       const idea = dbRef.current?.ideas.find((x) => x.id === id);
@@ -1094,6 +1109,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ideaToProduction,
         setIdeaStatus,
         removeIdea,
+        removeCreation,
+        refresh: reload,
         setDeadline,
         linkProducts,
         addSpecialDate,

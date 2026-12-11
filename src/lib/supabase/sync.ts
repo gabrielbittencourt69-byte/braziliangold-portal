@@ -21,6 +21,7 @@ export function emptyDb(): Db {
     notices: [],
     requests: [],
     ideas: [],
+    creations: [],
   };
 }
 
@@ -48,6 +49,8 @@ export async function fetchAll(sb: SupabaseClient): Promise<Db> {
   db.catalog.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   db.requests.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   db.ideas.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // Criações sem arquivo são gerações em andamento (ou que falharam): não aparecem.
+  db.creations = db.creations.filter((c) => c.src).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   await signAll(sb, db);
   return db;
 }
