@@ -16,7 +16,7 @@ import type {
   Product,
 } from "./types";
 
-export const DB_VERSION = 11;
+export const DB_VERSION = 12;
 
 /**
  * Contas de demonstração (somente para o protótipo local).

@@ -44,18 +44,33 @@ export interface Client {
 
 export type CreationSize = "1024x1024" | "1024x1536" | "1536x1024";
 
-/** Criar: uma imagem gerada por IA dentro de uma conversa (thread). */
+/** fila: aguardando o robô · gerando: o Codex está criando · pronta: imagem entregue · erro: falhou. */
+export type CreationStatus = "fila" | "gerando" | "pronta" | "erro";
+
+/** Revisões que o cliente pode pedir em cada imagem. */
+export const MAX_REVISIONS = 3;
+
+/** ImageFrame: um pedido de imagem (ou revisão) dentro de uma conversa (thread). */
 export interface Creation {
   id: string;
   clientId: string;
   threadId: string;
   prompt: string;
   size: CreationSize;
+  status: CreationStatus;
+  /** Revisão de qual imagem (vazio no pedido original). */
+  parentId?: string;
+  /** 0 no original, 1 a 3 nas revisões. */
+  revision: number;
+  /** Foto enviada pelo cliente para servir de base (produto, referência). */
+  baseSrc?: MediaSrc;
   src?: MediaSrc;
+  error?: string;
   sourceKind?: "ideia" | "pedido";
   sourceId?: string;
   createdAt: string;
   createdBy: string;
+  finishedAt?: string;
 }
 
 export type Network = "instagram" | "facebook" | "tiktok";
@@ -216,7 +231,8 @@ export type NotificationType =
   | "publicado"
   | "catalogo"
   | "pedido"
-  | "ideia";
+  | "ideia"
+  | "imageframe";
 
 /** Ideias e Referências: pauta sugerida ou inspiração guardada. */
 export type IdeaKind = "ideia" | "referencia";

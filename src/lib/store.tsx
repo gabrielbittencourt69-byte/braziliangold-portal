@@ -41,6 +41,7 @@ import type {
   User,
   Watermark,
 } from "./types";
+import { MAX_REVISIONS } from "./types";
 
 /** Modo demonstração (dados de exemplo no navegador) só no `npm run dev` deste computador. */
 const DEMO_ALLOWED = process.env.NODE_ENV === "development";
@@ -139,8 +140,10 @@ interface Ctx {
   ideaToProduction: (id: string) => void;
   setIdeaStatus: (id: string, status: IdeaStatus) => void;
   removeIdea: (id: string) => void;
-  /** ImageFrame: salva a imagem gerada no ChatGPT da pessoa, junto com o pedido que a originou. */
-  addCreation: (c: Pick<Creation, "threadId" | "prompt" | "size" | "src" | "sourceKind" | "sourceId">) => void;
+  /** ImageFrame: coloca um pedido (ou uma revisão, com parentId) na fila do robô da agência. */
+  requestCreation: (c: Pick<Creation, "threadId" | "prompt" | "size" | "baseSrc" | "parentId" | "sourceKind" | "sourceId">) => void;
+  /** Agência: devolve para a fila um pedido que falhou ou travou. */
+  retryCreation: (id: string) => void;
   /** Quem enviou apaga a própria imagem; a agência apaga qualquer uma. */
   removeCreation: (id: string) => void;
   /** Recarrega tudo do servidor (ex.: depois de gerar uma imagem no Criar). */
@@ -888,14 +891,39 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [guard, commit]
   );
 
-  const addCreation: Ctx["addCreation"] = useCallback(
+  const requestCreation: Ctx["requestCreation"] = useCallback(
     (c) => {
       if (!client || !me) return;
       guard("ideas.create", client.id);
-      const item: Creation = { ...c, id: uid("cr-"), clientId: client.id, createdAt: new Date().toISOString(), createdBy: me.id };
+      const parent = c.parentId ? dbRef.current?.creations.find((x) => x.id === c.parentId) : undefined;
+      if (c.parentId && (!parent || parent.status !== "pronta")) throw new Error("A imagem ainda não ficou pronta.");
+      const revision = parent ? parent.revision + 1 : 0;
+      if (revision > MAX_REVISIONS && !roleCan(me.role, "ideas.manage")) throw new Error(`Esta imagem já usou as ${MAX_REVISIONS} revisões.`);
+      if (parent && dbRef.current?.creations.some((x) => x.parentId === parent.id)) throw new Error("Esta imagem já tem uma revisão pedida.");
+      const item: Creation = {
+        ...c,
+        threadId: parent?.threadId ?? c.threadId,
+        size: parent?.size ?? c.size,
+        status: "fila",
+        revision,
+        id: uid("cr-"),
+        clientId: client.id,
+        createdAt: new Date().toISOString(),
+        createdBy: me.id,
+      };
       commit((d) => ({ ...d, creations: [...d.creations, item] }));
     },
     [guard, client, me, commit]
+  );
+
+  const retryCreation: Ctx["retryCreation"] = useCallback(
+    (id) => {
+      const c = dbRef.current?.creations.find((x) => x.id === id);
+      if (!c) return;
+      guard("ideas.manage", c.clientId);
+      commit((d) => ({ ...d, creations: d.creations.map((x) => (x.id === id ? { ...x, status: "fila", error: undefined } : x)) }));
+    },
+    [guard, commit]
   );
 
   const removeCreation: Ctx["removeCreation"] = useCallback(
@@ -1123,7 +1151,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         ideaToProduction,
         setIdeaStatus,
         removeIdea,
-        addCreation,
+        requestCreation,
+        retryCreation,
         removeCreation,
         refresh: reload,
         setDeadline,

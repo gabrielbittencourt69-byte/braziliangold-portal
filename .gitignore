@@ -43,3 +43,6 @@ supabase/.credenciais-demo.txt
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# sessão do robô do ImageFrame
+.imageframe/
