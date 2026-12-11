@@ -6,7 +6,7 @@ import { EntryLoader } from "@/components/route-loader";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useTheme } from "next-themes";
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, Check, ChevronsUpDown, LogOut, Monitor, Moon, MoreHorizontal, RotateCcw, Sun, Link2 } from "lucide-react";
+import { Bell, Check, ChevronsUpDown, LayoutGrid, LogOut, Monitor, Moon, MoreHorizontal, RotateCcw, Sun, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn, USERNAME_DOMAIN } from "@/lib/utils";
 import { Logotype } from "@/components/logotype";
@@ -64,10 +64,16 @@ function useNewRequests() {
   return db.requests.filter((r) => r.clientId === client?.id && r.status === "novo").length;
 }
 
+/** Página mestre do administrador (todos os clientes). */
+const MASTER = "/geral";
+
 function ClientSwitcher() {
   const { db, client, switchClient, can } = useStore();
+  const router = useRouter();
+  const pathname = usePathname();
   const [open, setOpen] = useState(false);
   if (!client) return null;
+  const onMaster = pathname === MASTER;
   if (!can("clients.all")) {
     return (
       <div className="px-2 py-1.5">
@@ -85,12 +91,33 @@ function ClientSwitcher() {
         aria-expanded={open}
       >
         <div className="min-w-0 flex-1">
-          <Wordmark client={client} />
-          <p className="mt-1.5 truncate text-[12px] text-label-2">@{client.handle}</p>
+          {onMaster ? (
+            <>
+              <Logotype text="The Frame" className="block truncate text-[11px] text-label" />
+              <p className="mt-1.5 truncate text-[12px] text-label-2">Visão geral · todos os clientes</p>
+            </>
+          ) : (
+            <>
+              <Wordmark client={client} />
+              <p className="mt-1.5 truncate text-[12px] text-label-2">@{client.handle}</p>
+            </>
+          )}
         </div>
         <ChevronsUpDown className="size-4 text-label-3" />
       </button>
       <Popover open={open} onClose={() => setOpen(false)} className="top-full left-0 mt-1 w-64 p-1.5">
+        <button
+          onClick={() => {
+            router.push(MASTER);
+            setOpen(false);
+          }}
+          className="flex w-full items-center gap-2.5 rounded-[4px] px-2.5 py-2 text-left hover:bg-fill"
+        >
+          <LayoutGrid className="size-3.5 text-label" />
+          <span className="flex-1 truncate text-[14px] font-medium">Visão geral</span>
+          {onMaster && <Check className="size-4 text-label" />}
+        </button>
+        <div className="my-1 h-px bg-hairline" />
         <p className="px-2.5 pt-1.5 pb-1 text-[12px] text-label-2">Clientes da agência</p>
         {db.clients.map((c) => {
           const pend = db.posts.filter((p) => p.clientId === c.id && p.status === "aguardando").length;
@@ -100,13 +127,14 @@ function ClientSwitcher() {
               onClick={() => {
                 switchClient(c.id);
                 setOpen(false);
+                if (onMaster) router.push("/inicio");
               }}
               className="flex w-full items-center gap-2.5 rounded-[4px] px-2.5 py-2 text-left hover:bg-fill"
             >
               <span className="size-3 rounded-full" style={{ background: c.brandColor }} />
               <span className="flex-1 truncate text-[14px]">{c.name}</span>
               {pend > 0 && <span className="text-[12px] text-label-2 tabular-nums">{pend}</span>}
-              {c.id === client.id && <Check className="size-4 text-label" />}
+              {!onMaster && c.id === client.id && <Check className="size-4 text-label" />}
             </button>
           );
         })}
@@ -355,9 +383,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             )}
           </div>
           <p className="micro hidden flex-1 lg:block">
-            <span className="text-label-3">{client.name}</span>
+            <span className="text-label-3">{pathname === MASTER ? "The Frame" : client.name}</span>
             <span className="mx-2 text-label-3">—</span>
-            <span className="text-label">{current?.label}</span>
+            <span className="text-label">{pathname === MASTER ? "Visão geral" : current?.label}</span>
           </p>
           <Bell_ />
           <div className="lg:hidden">
@@ -426,17 +454,25 @@ export function AppShell({ children }: { children: ReactNode }) {
 
 function MobileClientSwitch() {
   const { db, client, switchClient } = useStore();
+  const router = useRouter();
+  const pathname = usePathname();
   if (!client) return null;
+  const onMaster = pathname === MASTER;
   return (
     <label className="relative inline-flex max-w-full items-center gap-1.5">
-      <Wordmark client={client} />
+      {onMaster ? <Logotype text="The Frame" className="block truncate text-[11px] text-label" /> : <Wordmark client={client} />}
       <ChevronsUpDown className="size-3.5 shrink-0 text-label-3" />
       <select
         aria-label="Trocar de cliente"
         className="absolute inset-0 opacity-0"
-        value={client.id}
-        onChange={(e) => switchClient(e.target.value)}
+        value={onMaster ? MASTER : client.id}
+        onChange={(e) => {
+          if (e.target.value === MASTER) return router.push(MASTER);
+          switchClient(e.target.value);
+          if (onMaster) router.push("/inicio");
+        }}
       >
+        <option value={MASTER}>Visão geral (todos)</option>
         {db.clients.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}

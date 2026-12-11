@@ -27,7 +27,8 @@ export default function LoginPage() {
 
   const go = () => {
     markEntry();
-    router.replace(safeNext(new URLSearchParams(window.location.search).get("next")));
+    // Admin começa na Visão geral; cliente é levado de lá para o próprio Início.
+    router.replace(safeNext(new URLSearchParams(window.location.search).get("next"), "/geral"));
   };
 
   const submit = async (e: React.FormEvent) => {
