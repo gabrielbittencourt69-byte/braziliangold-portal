@@ -319,7 +319,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
         <nav className="flex-1 space-y-8 overflow-y-auto px-6 pb-6" aria-label="Principal">
           <div>
-            <p className="micro mb-3">01 — Portal</p>
+            <p className="micro mb-3">01 — The Frame</p>
             {main.map((i) => (
               <NavLink key={i.href} item={i} active={isActive(i.href)} count={countFor(i)} large />
             ))}

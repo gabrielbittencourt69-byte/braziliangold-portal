@@ -9,7 +9,7 @@ import "./globals.css";
 // Grotesca neutra e discreta: a hierarquia vem de dois pesos (regular e medium), não de cor.
 const grotesk = Hanken_Grotesk({ variable: "--font-grotesk", subsets: ["latin"], weight: ["300", "400", "500", "600"] });
 export const metadata: Metadata = {
-  title: "Portal de Social Media",
+  title: "The Frame",
   description: "Calendário, aprovações, criativos e materiais em um só lugar.",
 };
 

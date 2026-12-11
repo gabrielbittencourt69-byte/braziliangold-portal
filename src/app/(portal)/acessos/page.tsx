@@ -108,7 +108,7 @@ function Acessos() {
 
   const copyInvite = async (p: Access) => {
     const brand = p.role === "client" ? db.clients.find((c) => c.id === p.clientId)?.name : undefined;
-    const text = `Olá, ${p.name.split(" ")[0]}! Seu acesso ao portal${brand ? ` da ${brand}` : ""} está pronto.\n\n1. Abra ${window.location.origin}/login\n2. Toque em "Link de acesso" e digite ${p.email}\n3. Abra o e-mail que chegar e toque no link para entrar.`;
+    const text = `Olá, ${p.name.split(" ")[0]}! Seu acesso ao The Frame${brand ? `, a área da ${brand},` : ""} está pronto.\n\n1. Abra ${window.location.origin}/login\n2. Toque em "Link de acesso" e digite ${p.email}\n3. Abra o e-mail que chegar e toque no link para entrar.`;
     try {
       await navigator.clipboard.writeText(text);
       toast.success("Convite copiado. Cole no WhatsApp ou e-mail da pessoa.");

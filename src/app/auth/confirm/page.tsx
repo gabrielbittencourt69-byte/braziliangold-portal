@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useStore } from "@/lib/store";
 import { Button } from "@/components/kit";
 import { markEntry } from "@/components/route-loader";
+import { safeNext } from "@/lib/utils";
 
 /** Destino do link mágico do Supabase: conclui o login e abre a tela pedida. */
 export default function ConfirmPage() {
@@ -18,8 +19,7 @@ export default function ConfirmPage() {
     if (started.current) return;
     started.current = true;
     const q = new URLSearchParams(window.location.search);
-    const next = q.get("next");
-    const target = next && next.startsWith("/") && !next.startsWith("//") ? next : "/inicio";
+    const target = safeNext(q.get("next"));
     confirmLink({ code: q.get("code"), tokenHash: q.get("token_hash"), type: q.get("type") })
       .then((ok) => {
         if (!ok) return setFailed(true);

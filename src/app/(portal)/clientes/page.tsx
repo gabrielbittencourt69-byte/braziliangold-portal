@@ -63,7 +63,7 @@ function Clientes() {
                 <div className="min-w-0">
                   <p className="truncate text-[15px] font-medium">{c.name}</p>
                   <p className="truncate text-[13px] text-label-2">
-                    @{c.handle}, {c.subdomain}.portal
+                    @{c.handle} · {c.segment}
                   </p>
                   <p className="mt-1 text-[13px] text-label-2 md:hidden">
                     {pending.length} pendentes, {late} atrasadas, {d.total}/{d.contracted} entregas

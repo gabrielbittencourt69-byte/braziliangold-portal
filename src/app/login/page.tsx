@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { useStore } from "@/lib/store";
 import { markEntry } from "@/components/route-loader";
+import { safeNext } from "@/lib/utils";
 
 // Campos "sobre o cromo": texto branco, só a linha de baixo, sem caixa.
 const fieldCls =
@@ -13,6 +14,8 @@ const fieldCls =
 const labelCls = "text-[10.5px] font-semibold tracking-[0.12em] text-white/70 uppercase";
 
 const ease = [0.16, 1, 0.3, 1] as const;
+/** true só no `npm run dev` deste computador; no build publicado é sempre false. */
+const DEV = process.env.NODE_ENV === "development";
 
 export default function LoginPage() {
   const { login, requestMagicLink, mode: dataMode } = useStore();
@@ -26,8 +29,7 @@ export default function LoginPage() {
   const [sentLink, setSentLink] = useState<string | null | undefined>(undefined);
 
   const nextPath = () => {
-    const next = new URLSearchParams(window.location.search).get("next");
-    return next && next.startsWith("/") && !next.startsWith("//") ? next : "/inicio";
+    return safeNext(new URLSearchParams(window.location.search).get("next"));
   };
   const go = () => {
     markEntry();
@@ -52,6 +54,11 @@ export default function LoginPage() {
     }
   };
 
+  const demo = async (who: "agency" | "client") => {
+    const { DEMO_ACCOUNTS } = await import("@/lib/seed");
+    if (await login(DEMO_ACCOUNTS[who].email, DEMO_ACCOUNTS[who].password)) go();
+  };
+
   const switchMode = (v: "senha" | "link") => {
     setMode(v);
     setError("");
@@ -67,7 +74,7 @@ export default function LoginPage() {
         <div className="grid w-full gap-12 lg:grid-cols-3 lg:items-start lg:gap-8">
           <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.9, ease }}>
             <p className="relative inline-block text-[clamp(44px,5.2vw,68px)] leading-[0.9] font-semibold tracking-[-0.035em]">
-              Portal.
+              The Frame.
               <sup className="absolute -top-1 -right-4 text-[11px] font-normal tracking-normal text-white/80">®</sup>
             </p>
             <p className="mt-2 text-[15px] font-semibold tracking-[0.01em] uppercase sm:text-[17px]">Social media sob medida</p>
@@ -158,8 +165,20 @@ export default function LoginPage() {
 
       {/* Rodapé sobre a parte clara do cromo. */}
       <footer className="flex flex-col items-center gap-3 px-6 pb-[calc(28px+env(safe-area-inset-bottom))] text-[#2a2826]">
-        {dataMode === "local" && (
-          <p className="text-[12.5px] font-medium text-[#2a2826]/60">Portal em configuração: o acesso abre assim que a agência liberar.</p>
+        {/* Atalhos de demonstração: só no servidor de desenvolvimento deste computador, nunca no site publicado. */}
+        {DEV && dataMode === "local" && (
+          <div className="flex items-center gap-4 text-[12.5px] font-medium">
+            <span className="text-[#2a2826]/60">Demonstração (só neste computador):</span>
+            <button type="button" onClick={() => demo("agency")} className="underline-offset-4 hover:underline">
+              Ver como agência
+            </button>
+            <button type="button" onClick={() => demo("client")} className="underline-offset-4 hover:underline">
+              Ver como cliente
+            </button>
+          </div>
+        )}
+        {!DEV && dataMode === "local" && (
+          <p className="text-[12.5px] font-medium text-[#2a2826]/60">The Frame em configuração: o acesso abre assim que a agência liberar.</p>
         )}
         <p className="text-[17px] sm:text-[19px]">Acesso restrito a clientes</p>
       </footer>

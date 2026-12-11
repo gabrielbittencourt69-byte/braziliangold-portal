@@ -34,7 +34,7 @@ function takeEntry() {
  * recarregar a página não mostram). Cada lado tem a sua:
  * - cliente: fundo na cor da marca, o nome da empresa surgindo letra a letra e a barra
  *   na cor de destaque da marca;
- * - agência: "PORTAL." com os nomes dos clientes passando embaixo.
+ * - agência: "THE FRAME." com os nomes dos clientes passando embaixo.
  */
 export function EntryLoader({ client, agency, clients }: { client: Client; agency: boolean; clients: Client[] }) {
   const [visible, setVisible] = useState(takeEntry);
@@ -128,7 +128,7 @@ function AgencyLoader({ clients }: { clients: Client[] }) {
           animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
           transition={{ duration: 0.7, ease }}
         >
-          PORTAL.
+          THE FRAME.
         </motion.span>
         <Bar track="var(--hairline)" fill="var(--label)" />
         {/* Clientes da agência aparecendo um a um, cada um na cor da própria marca. */}

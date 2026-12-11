@@ -39,6 +39,8 @@ import type {
   Watermark,
 } from "./types";
 
+/** Modo demonstração (dados de exemplo no navegador) só no `npm run dev` deste computador. */
+const DEMO_ALLOWED = process.env.NODE_ENV === "development";
 const DB_KEY = "portal-db";
 const SESSION_KEY = "portal-session";
 /** Com as variáveis do Supabase definidas, os dados vêm do banco; sem elas, modo demonstração. */
@@ -235,7 +237,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         stored = undefined;
       }
       const data = stored && stored.version === DB_VERSION ? stored : buildSeed();
-      let s = storedSession();
+      // No site publicado, sessão salva no navegador não vale (seria fácil de forjar).
+      let s = DEMO_ALLOWED ? storedSession() : null;
       if (s && !data.users.some((u) => u.id === s!.userId)) s = null;
       if (alive) {
         replaceDb(data);
@@ -447,7 +450,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       if (!s) {
         // Conta existe no Auth, mas a agência ainda não criou o perfil no portal.
         await sb.auth.signOut();
-        toast.error("Sua conta ainda não tem acesso ao portal. Fale com a agência.");
+        toast.error("Sua conta ainda não tem acesso ao The Frame. Fale com a agência.");
         return false;
       }
       replaceDb(d);
@@ -465,6 +468,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         if (error || !data.user) return false;
         return enterRemote(sb, data.user.id, "senha");
       }
+      // Contas de exemplo só entram no servidor de desenvolvimento, nunca no site publicado.
+      if (!DEMO_ALLOWED) return false;
       const d = dbRef.current;
       const u = d?.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase() && x.password === password);
       if (!u || !d) return false;
@@ -475,6 +480,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   );
 
   const loginWithToken = useCallback((t: string) => {
+    if (!DEMO_ALLOWED) return null;
     const d = dbRef.current;
     const link = d?.magicLinks.find((m) => m.token === t);
     if (!d || !link || new Date(link.expiresAt).getTime() < Date.now()) return null;
@@ -492,6 +498,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       });
       return { ok: !error };
     }
+    if (!DEMO_ALLOWED) return { ok: false };
     const d = dbRef.current;
     const u = d?.users.find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
     if (!u || !d) return { ok: false };

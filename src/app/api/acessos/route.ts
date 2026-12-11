@@ -79,8 +79,9 @@ export async function POST(req: Request) {
   const email = body?.email?.trim().toLowerCase() ?? "";
   const role = body?.role === "agency" ? "agency" : "client";
   const clientId = role === "client" ? body?.clientId?.trim() : undefined;
-  if (name.length < 2) return fail({ error: "Informe o nome da pessoa.", status: 400 });
-  if (!EMAIL.test(email)) return fail({ error: "E-mail inválido.", status: 400 });
+  if (name.length < 2 || name.length > 80) return fail({ error: "Informe o nome da pessoa (até 80 letras).", status: 400 });
+  if (!EMAIL.test(email) || email.length > 254) return fail({ error: "E-mail inválido.", status: 400 });
+  if ((body?.title?.length ?? 0) > 80) return fail({ error: "Cargo muito longo.", status: 400 });
   if (role === "client") {
     if (!clientId) return fail({ error: "Escolha o cliente.", status: 400 });
     const { data: c } = await sb.from("clients").select("id").eq("id", clientId).maybeSingle();
