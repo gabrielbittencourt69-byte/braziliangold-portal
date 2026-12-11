@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Gift, Plus, Sparkle, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Flag, Gift, Plus, Sparkle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { STATUS, STATUS_ORDER } from "@/lib/meta";
-import { addDays, capitalize, commemorativeDates, fmt, parseYmd, sameDay, startOfDay, startOfWeek, ymd } from "@/lib/dates";
+import { addDays, capitalize, commemorativeDates, fmt, parseYmd, sameDay, startOfDay, startOfWeek, usFederalHolidays, usesUsHolidays, ymd } from "@/lib/dates";
 import { Button, Empty, Field, IconButton, inputCls, Modal, PageHeader, Segmented, StatusDot, StatusPill } from "@/components/kit";
 import { FeedMock, PostMeta, PostThumb } from "@/components/post";
 import { cn } from "@/lib/utils";
@@ -27,7 +27,9 @@ export default function CalendarioPage() {
 
   const specials = useMemo(() => {
     const y = cursor.getFullYear();
-    return [...commemorativeDates(y - 1), ...commemorativeDates(y), ...commemorativeDates(y + 1), ...db.specialDates.filter((s) => s.clientId === client?.id)];
+    const years = [y - 1, y, y + 1];
+    const us = usesUsHolidays(client) ? years.flatMap(usFederalHolidays) : [];
+    return [...us, ...years.flatMap(commemorativeDates), ...db.specialDates.filter((s) => s.clientId === client?.id)];
   }, [cursor, db.specialDates, client]);
 
   const byDay = useMemo(() => {
@@ -406,6 +408,17 @@ function PostChip({ p, canDrag, onOpen }: { p: Post; canDrag: boolean; onOpen: (
 }
 
 function SpecialChip({ s }: { s: SpecialDate }) {
+  if (s.kind === "feriado")
+    return (
+      <span
+        className="flex items-center gap-1 truncate rounded-[2px] px-1.5 py-0.5 text-[11px] font-medium text-[#2b5fb3] dark:text-[#8fb6ff]"
+        style={{ background: "color-mix(in oklab, #3b82f6 14%, transparent)" }}
+        title={`Feriado nos EUA: ${s.name}`}
+      >
+        <Flag className="size-3 shrink-0" />
+        <span className="truncate">{s.name}</span>
+      </span>
+    );
   return (
     <span
       className={cn("flex items-center gap-1 truncate rounded-[2px] px-1.5 py-0.5 text-[11px] font-medium", s.kind === "comemorativa" ? "text-[#a86b00] dark:text-[#ffc85c]" : "text-brand")}

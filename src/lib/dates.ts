@@ -103,6 +103,35 @@ function easter(year: number) {
   return new Date(year, month - 1, day);
 }
 
+/** Última ocorrência de um dia da semana no mês (ex.: última segunda de maio). */
+function lastWeekday(year: number, month: number, weekday: number) {
+  const last = new Date(year, month + 1, 0);
+  return addDays(last, -((last.getDay() - weekday + 7) % 7));
+}
+
+/** Os 11 feriados federais dos Estados Unidos (lei 5 U.S.C. 6103), com nome em inglês e em português. */
+export function usFederalHolidays(year: number): SpecialDate[] {
+  const list: [Date, string][] = [
+    [new Date(year, 0, 1), "New Year's Day (Ano Novo)"],
+    [nthWeekday(year, 0, 1, 3), "Martin Luther King Jr. Day"],
+    [nthWeekday(year, 1, 1, 3), "Presidents' Day (Dia dos Presidentes)"],
+    [lastWeekday(year, 4, 1), "Memorial Day (Dia da Memória)"],
+    [new Date(year, 5, 19), "Juneteenth (Fim da escravidão)"],
+    [new Date(year, 6, 4), "Independence Day (Independência dos EUA)"],
+    [nthWeekday(year, 8, 1, 1), "Labor Day (Dia do Trabalho)"],
+    [nthWeekday(year, 9, 1, 2), "Columbus Day (Dia de Colombo)"],
+    [new Date(year, 10, 11), "Veterans Day (Dia dos Veteranos)"],
+    [nthWeekday(year, 10, 4, 4), "Thanksgiving (Ação de Graças)"],
+    [new Date(year, 11, 25), "Christmas Day (Natal)"],
+  ];
+  return list.map(([d, name]) => ({ id: `us-${ymd(d)}`, clientId: null, date: ymd(d), name, kind: "feriado" as const }));
+}
+
+/** Clientes que atendem o público dos EUA e por isso veem os feriados de lá no calendário. */
+export function usesUsHolidays(c: { id: string; name: string } | null | undefined) {
+  return !!c && (c.id === "cl-bg" || /brazilian\s*gold/i.test(c.name));
+}
+
 /** Datas comemorativas relevantes para varejo e joalheria no Brasil. */
 export function commemorativeDates(year: number): SpecialDate[] {
   const blackFriday = addDays(nthWeekday(year, 10, 4, 4), 1);

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Download, ImagePlus, RotateCcw, RotateCw, Send, ZoomIn, ZoomOut, Crosshair } from "lucide-react";
+import { Camera, Download, ImagePlus, RotateCcw, RotateCw, Send, ZoomIn, ZoomOut, Crosshair, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useMediaUrl, useStore } from "@/lib/store";
 import { FRAME_FORMATS } from "@/lib/meta";
@@ -283,6 +283,18 @@ export function FrameEditor() {
                 </span>
                 <input type="file" accept="image/*" className="sr-only" onChange={(e) => openFile(e.target.files?.[0])} />
               </label>
+              <Button
+                size="sm"
+                variant="plain"
+                className="hover:text-danger"
+                onClick={() => {
+                  setPhoto(null);
+                  setPhotoName("foto");
+                  setT(RESET);
+                }}
+              >
+                <Trash2 /> Remover foto
+              </Button>
             </div>
             <p className="text-center text-[12px] text-label-3">Arraste para posicionar. No celular, use dois dedos para ampliar e girar.</p>
           </div>

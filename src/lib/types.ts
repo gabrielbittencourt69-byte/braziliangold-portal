@@ -146,7 +146,8 @@ export interface SpecialDate {
   clientId: string | null;
   date: string; // YYYY-MM-DD
   name: string;
-  kind: "comemorativa" | "marca";
+  /** "feriado" = feriado nacional dos EUA (calculado, não fica no banco). */
+  kind: "comemorativa" | "marca" | "feriado";
 }
 
 export type MediaSrc = string | Blob;
