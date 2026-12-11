@@ -387,7 +387,7 @@ export default function ImageFramePage() {
                 <Send />
               </Button>
             </div>
-            {!revisionOf && (
+            {!revisionOf && !busy && (
               <div className="mt-2 flex flex-wrap items-center gap-1.5">
                 <Layers className="size-3.5 text-label-3" />
                 {SIZES.map((s) => (
