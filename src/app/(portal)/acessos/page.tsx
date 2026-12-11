@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Copy, KeyRound, Lock, LockOpen, Plus, Shuffle } from "lucide-react";
+import { Copy, KeyRound, Lock, LockOpen, Plus, Shuffle, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
 import { supabase } from "@/lib/supabase/client";
-import type { Role } from "@/lib/types";
+import type { Client, Role } from "@/lib/types";
+import { RemoveClient } from "@/components/client-form";
 import { AgencyOnly } from "@/components/shell";
 import { Avatar, Button, Chip, Field, Group, Modal, PageHeader, Segmented, inputCls } from "@/components/kit";
 
@@ -121,6 +122,7 @@ function Acessos() {
   const [list, setList] = useState<Access[] | null>(null);
   const [creating, setCreating] = useState(false);
   const [changing, setChanging] = useState<Access | null>(null);
+  const [removing, setRemoving] = useState<Client | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const loading = remote && list === null;
 
@@ -159,9 +161,9 @@ function Acessos() {
     [remote, list, db.users]
   );
 
-  const groups = [
+  const groups: { key: string; title: string; people: Access[]; client?: Client }[] = [
     { key: "agency", title: "Agência", people: people.filter((p) => p.role === "agency") },
-    ...db.clients.map((c) => ({ key: c.id, title: c.name, people: people.filter((p) => p.role === "client" && p.clientId === c.id) })),
+    ...db.clients.map((c) => ({ key: c.id, title: c.name, client: c, people: people.filter((p) => p.role === "client" && p.clientId === c.id) })),
   ];
 
   const brandOf = (p: Pick<Access, "role" | "clientId">) => (p.role === "client" ? db.clients.find((c) => c.id === p.clientId)?.name : undefined);
@@ -202,7 +204,21 @@ function Acessos() {
       ) : (
         <div className="space-y-10">
           {groups.map((g) => (
-            <Group key={g.key} title={`${g.title} · ${g.people.length}`}>
+            <Group
+              key={g.key}
+              title={`${g.title} · ${g.people.length}`}
+              action={
+                g.client && (
+                  <button
+                    type="button"
+                    onClick={() => setRemoving(g.client!)}
+                    className="inline-flex items-center gap-1.5 text-[12.5px] text-label-3 transition-colors hover:text-danger"
+                  >
+                    <Trash2 className="size-3.5" /> Remover cliente
+                  </button>
+                )
+              }
+            >
               {g.people.length === 0 ? (
                 <p className="px-1 py-4 text-[14px] text-label-3">Ninguém com acesso ainda.</p>
               ) : (
@@ -274,6 +290,13 @@ function Acessos() {
         }}
       />
       <ChangePassword person={changing} onClose={() => setChanging(null)} />
+      <RemoveClient
+        client={removing}
+        onClose={() => {
+          setRemoving(null);
+          if (remote) setTimeout(() => void load(), 1200);
+        }}
+      />
     </>
   );
 }

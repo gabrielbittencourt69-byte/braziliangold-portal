@@ -1,40 +1,48 @@
 "use client";
 
-import { motion, useMotionValue, useSpring } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 const INTERACTIVE = 'a, button, [role="button"], [role="tab"], [role="menuitem"], label, select, summary, [data-cursor="grow"]';
 const TEXT = 'input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]), textarea, [contenteditable="true"]';
 
-type Mode = "hidden" | "idle" | "hover" | "text";
-
 /**
- * Ponteiro em círculo vazado que segue o mouse (só em mouse/trackpad; toque fica como está).
- * Cresce sobre links e botões; em campos de texto some e volta o cursor de texto normal.
+ * Ponteiro em círculo vazado (só em mouse/trackpad; toque fica como está).
+ * Desenhado para não atrasar nada:
+ * - a posição é escrita direto no transform a cada movimento, sem mola e sem React;
+ * - crescer, apertar e sumir são classes CSS (só transform/opacity, que a placa de vídeo faz);
+ * - sem mix-blend: borda branca com contorno escuro aparece em fundo claro e escuro.
  */
 export function CursorRing() {
   const [enabled, setEnabled] = useState(false);
-  const [mode, setMode] = useState<Mode>("hidden");
-  const [down, setDown] = useState(false);
-  const x = useMotionValue(-100);
-  const y = useMotionValue(-100);
-  const sx = useSpring(x, { stiffness: 900, damping: 60, mass: 0.4 });
-  const sy = useSpring(y, { stiffness: 900, damping: 60, mass: 0.4 });
+  const ref = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const fine = window.matchMedia("(pointer: fine)");
     const html = document.documentElement;
+    let mode = "";
+    let last: EventTarget | null = null;
 
-    const onMove = (e: PointerEvent) => {
-      if (e.pointerType !== "mouse") return;
-      x.set(e.clientX);
-      y.set(e.clientY);
-      const t = e.target instanceof Element ? e.target : null;
-      setMode(t?.closest(TEXT) ? "text" : t?.closest(INTERACTIVE) ? "hover" : "idle");
+    const setMode = (m: string) => {
+      if (m === mode || !ref.current) return;
+      mode = m;
+      ref.current.dataset.mode = m;
     };
-    const onLeave = () => setMode("hidden");
-    const onDown = () => setDown(true);
-    const onUp = () => setDown(false);
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse" || !ref.current) return;
+      ref.current.style.transform = `translate3d(${e.clientX}px, ${e.clientY}px, 0)`;
+      // Só reavalia o alvo quando o mouse entra em outro elemento.
+      if (e.target !== last) {
+        last = e.target;
+        const t = e.target instanceof Element ? e.target : null;
+        setMode(t?.closest(TEXT) ? "text" : t?.closest(INTERACTIVE) ? "hover" : "idle");
+      } else if (mode === "hidden") setMode("idle");
+    };
+    const onLeave = () => {
+      last = null;
+      setMode("hidden");
+    };
+    const onDown = () => ref.current?.setAttribute("data-down", "");
+    const onUp = () => ref.current?.removeAttribute("data-down");
 
     const apply = () => {
       setEnabled(fine.matches);
@@ -43,35 +51,23 @@ export function CursorRing() {
     apply();
     fine.addEventListener("change", apply);
     window.addEventListener("pointermove", onMove, { passive: true });
-    window.addEventListener("pointerdown", onDown);
-    window.addEventListener("pointerup", onUp);
-    document.addEventListener("pointerleave", onLeave);
+    window.addEventListener("pointerdown", onDown, { passive: true });
+    window.addEventListener("pointerup", onUp, { passive: true });
+    document.documentElement.addEventListener("pointerleave", onLeave);
     return () => {
       fine.removeEventListener("change", apply);
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerdown", onDown);
       window.removeEventListener("pointerup", onUp);
-      document.removeEventListener("pointerleave", onLeave);
+      document.documentElement.removeEventListener("pointerleave", onLeave);
       html.classList.remove("ring-cursor");
     };
-  }, [x, y]);
+  }, []);
 
   if (!enabled) return null;
-
-  const size = mode === "hover" ? 38 : 16;
   return (
-    <motion.div
-      aria-hidden
-      className="pointer-events-none fixed top-0 left-0 z-[100] rounded-full border border-white mix-blend-difference will-change-transform"
-      style={{ x: sx, y: sy, translateX: "-50%", translateY: "-50%" }}
-      animate={{
-        width: size,
-        height: size,
-        opacity: mode === "hidden" || mode === "text" ? 0 : 1,
-        scale: down ? 0.8 : 1,
-        backgroundColor: mode === "hover" ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0)",
-      }}
-      transition={{ type: "spring", stiffness: 500, damping: 35, opacity: { duration: 0.15 } }}
-    />
+    <div ref={ref} aria-hidden data-mode="hidden" className="cursor-ring">
+      <span />
+    </div>
   );
 }

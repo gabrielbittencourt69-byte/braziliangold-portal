@@ -10,6 +10,7 @@ import { Bell, Check, ChevronsUpDown, LayoutGrid, LogOut, Monitor, Moon, MoreHor
 import { toast } from "sonner";
 import { cn, USERNAME_DOMAIN } from "@/lib/utils";
 import { Logotype } from "@/components/logotype";
+import { ClientForm } from "@/components/client-form";
 import { NAV, TAB_BAR, type NavItem } from "@/lib/nav";
 import { useStore } from "@/lib/store";
 import { relative } from "@/lib/dates";
@@ -324,6 +325,8 @@ export function AppShell({ children }: { children: ReactNode }) {
     };
   }, [brand]);
 
+  // Agência sem nenhum cliente (ex.: removeu todos): pede o primeiro cadastro em vez de tela vazia.
+  if (session && me?.role === "agency" && !client) return <FirstClient />;
   if (!session || !me || !client) return null;
 
   const isAgency = me.role === "agency";
@@ -480,6 +483,28 @@ function MobileClientSwitch() {
         ))}
       </select>
     </label>
+  );
+}
+
+function FirstClient() {
+  const { switchClient, logout } = useStore();
+  const router = useRouter();
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center px-6 py-16">
+      <Logotype text="The Frame" className="block text-[13px] text-label" />
+      <h1 className="mt-8 text-[32px] leading-tight font-semibold tracking-[-0.03em]">Cadastre o primeiro cliente</h1>
+      <p className="mt-2 mb-8 text-[15px] text-label-2">Depois você cria os acessos dele em Acessos.</p>
+      <ClientForm onDone={(id) => switchClient(id)} />
+      <button
+        onClick={() => {
+          logout();
+          router.replace("/login");
+        }}
+        className="mt-10 self-start text-[13px] text-label-3 hover:text-label"
+      >
+        Sair
+      </button>
+    </main>
   );
 }
 

@@ -15,7 +15,7 @@ import { jewelArt } from "./art";
 import { supabase, supabaseEnabled } from "./supabase/client";
 import { emptyDb, fetchAll, pushDiff } from "./supabase/sync";
 import { isStorageRef, storageUrl } from "./supabase/media";
-import type { TableKey } from "./supabase/mapping";
+import { TABLE_KEYS, type TableKey } from "./supabase/mapping";
 import type {
   AppNotification,
   ArtRequest,
@@ -120,6 +120,8 @@ interface Ctx {
   confirmLink: (p: { code?: string | null; tokenHash?: string | null; type?: string | null }) => Promise<boolean>;
   logout: () => void;
   switchClient: (id: string) => void;
+  saveClient: (c: Pick<Client, "name" | "handle" | "segment" | "brandColor"> & Partial<Pick<Client, "accentColor" | "logoText">> & { id?: string }) => string;
+  removeClient: (id: string) => void;
   markRead: (id?: string) => void;
   decide: (postId: string, part: Part, decision: "aprovado" | "ajuste", comment?: string, pin?: Pin) => void;
   addComment: (postId: string, part: Part, text: string, pin?: Pin) => void;
@@ -536,6 +538,66 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [guard]
   );
 
+  /** Cria ou edita um cliente (só agência). Devolve o id. */
+  const saveClient: Ctx["saveClient"] = useCallback(
+    (c) => {
+      guard("clients.all");
+      const id = c.id ?? uid("cl-");
+      commit((d) => {
+        const exists = d.clients.some((x) => x.id === id);
+        const base: Client = {
+          id,
+          name: c.name,
+          handle: c.handle,
+          subdomain: c.handle,
+          brandColor: c.brandColor,
+          accentColor: c.accentColor,
+          logoText: c.logoText || c.name,
+          segment: c.segment,
+          watermark: { enabled: false, position: "bottom-right", opacity: 0.5 },
+          scope: { feed: 0, stories: 0, reels: 0 },
+        };
+        return {
+          ...d,
+          clients: exists ? d.clients.map((x) => (x.id === id ? { ...x, ...c, logoText: c.logoText || c.name } : x)) : [...d.clients, base],
+        };
+      });
+      return id;
+    },
+    [guard, commit]
+  );
+
+  /** Apaga o cliente com tudo dele: posts, catálogo, pedidos e os acessos das pessoas do cliente. */
+  const removeClient: Ctx["removeClient"] = useCallback(
+    (id) => {
+      guard("clients.all");
+      commit(
+        (d) => {
+          const people = new Set(d.users.filter((u) => u.role === "client" && u.clientId === id).map((u) => u.id));
+          const keep = <T extends { clientId?: string | null }>(xs: T[]) => xs.filter((x) => x.clientId !== id);
+          return {
+            ...d,
+            clients: d.clients.filter((c) => c.id !== id),
+            users: d.users.filter((u) => !people.has(u.id)),
+            posts: keep(d.posts),
+            campaigns: keep(d.campaigns),
+            specialDates: keep(d.specialDates),
+            catalog: keep(d.catalog),
+            products: keep(d.products),
+            frames: keep(d.frames),
+            notifications: d.notifications.filter((n) => n.clientId !== id && !people.has(n.userId)),
+            notices: keep(d.notices),
+            requests: keep(d.requests),
+          };
+        },
+        // No banco, uma função apaga tudo de uma vez (inclusive as contas de login).
+        { skip: [...TABLE_KEYS], rpc: (sb) => sb.rpc("client_delete", { p_client: id }) }
+      );
+      setSession((s) => (s && s.clientId === id ? { ...s, clientId: dbRef.current?.clients[0]?.id ?? "" } : s));
+    },
+    [guard, commit]
+  );
+
   // ---------- ações ----------
   const markRead = useCallback(
     (id?: string) => {
@@ -944,6 +1006,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         confirmLink,
         logout,
         switchClient,
+        saveClient,
+        removeClient,
         markRead,
         decide,
         addComment,
