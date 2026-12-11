@@ -128,7 +128,8 @@ function NavLink({ item, active, count, large }: { item: NavItem; active: boolea
     >
       <span className="truncate">
         {item.label}
-        <span className={cn(active ? "text-label" : "text-transparent group-hover:text-label-3")}>.</span>
+        {/* O ponto da aba ativa leva a cor de destaque da marca do cliente. */}
+        <span className={cn(active ? "text-[var(--brand-accent)]" : "text-transparent group-hover:text-label-3")}>.</span>
       </span>
       {count > 0 && <sup className="text-[11px] font-medium text-label tabular-nums">{count}</sup>}
       {item.phase && <span className="micro ml-auto !text-[9px] !text-label-3">Em breve</span>}
@@ -274,7 +275,7 @@ function Bell_() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { session, me, client } = useStore();
+  const { session, me, client, db } = useStore();
   const router = useRouter();
   const pathname = usePathname();
   const pending = usePending();
@@ -365,7 +366,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <EntryLoader client={client} />
+      <EntryLoader client={client} agency={isAgency} clients={db.clients} />
 
       <main className="lg:ml-[252px]">
         <div className="mx-auto max-w-[1280px] px-4 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-10 lg:pb-16">{children}</div>

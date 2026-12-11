@@ -25,9 +25,11 @@ export type Perm =
   | "integrations.manage"
   | "reports.download"
   | "requests.create" // pedir arte na aba Pedido
-  | "requests.manage"; // mudar a situação dos pedidos
+  | "requests.manage" // mudar a situação dos pedidos
+  | "access.manage"; // criar, bloquear e liberar acessos
 
 const ALL: Perm[] = [
+  "access.manage",
   "requests.create",
   "requests.manage",
   "clients.all",

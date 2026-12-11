@@ -106,7 +106,7 @@ export default function PedidoPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 1, ease: [0.16, 1, 0.3, 1] }}
         >
-          <SpotlightText lines={isAgency ? ["Pedidos", `${open} em aberto`] : ["Vamos criar", "o que vem aí"]} />
+          <SpotlightText lines={isAgency ? ["Pedidos", `${open} em aberto`] : [`${client.name} ·`, "Vamos criar o que vem aí"]} />
         </motion.div>
       </div>
 

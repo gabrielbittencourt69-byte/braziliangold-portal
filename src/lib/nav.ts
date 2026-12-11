@@ -8,6 +8,7 @@ import {
   Frame,
   House,
   Images,
+  KeyRound,
   Lightbulb,
   Package,
   Palette,
@@ -45,6 +46,7 @@ export const NAV: NavItem[] = [
   { href: "/marca", label: "Marca", icon: Palette, phase: 2 },
   { href: "/ideias", label: "Ideias e Referências", short: "Ideias", icon: Lightbulb, phase: 2 },
   { href: "/clientes", label: "Clientes", icon: Building2, agencyOnly: true },
+  { href: "/acessos", label: "Acessos", icon: KeyRound, agencyOnly: true },
   { href: "/contratos", label: "Contratos", icon: FileSignature, agencyOnly: true, phase: 2 },
   { href: "/integracoes", label: "Integrações", icon: PlugZap, agencyOnly: true, phase: 3 },
 ];

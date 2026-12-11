@@ -16,7 +16,7 @@ import type {
   Product,
 } from "./types";
 
-export const DB_VERSION = 8;
+export const DB_VERSION = 9;
 
 /**
  * Contas de demonstração (somente para o protótipo local).
@@ -380,7 +380,7 @@ export function buildSeed(): Db {
     ],
     clients: [
       { id: BG, name: "Brazilian Gold", handle: "braziliangold_18k", subdomain: "braziliangold", domain: "portal.braziliangold.com.br", brandColor: "#173f33", accentColor: "#b89b64", logoText: "Brazilian Gold 18K", logoUrl: "/clients/brazilian-gold/logo-principal.webp", logoDarkUrl: "/clients/brazilian-gold/logo-branco.webp", segment: "Joias em ouro 18K", watermark: { enabled: true, position: "bottom-right", opacity: 0.55 }, scope: { feed: 12, stories: 8, reels: 4 } },
-      { id: OLIVA, name: "Casa Oliva", handle: "casaoliva", subdomain: "casaoliva", brandColor: "#5e7a3a", logoText: "Casa Oliva", segment: "Azeites e empório", watermark: { enabled: false, position: "bottom-right", opacity: 0.5 }, scope: { feed: 8, stories: 6, reels: 2 } },
+      { id: OLIVA, name: "Casa Oliva", handle: "casaoliva", subdomain: "casaoliva", brandColor: "#3f5527", accentColor: "#d9c58f", logoText: "Casa Oliva", segment: "Azeites e empório", watermark: { enabled: false, position: "bottom-right", opacity: 0.5 }, scope: { feed: 8, stories: 6, reels: 2 } },
     ],
     posts,
     campaigns: [
