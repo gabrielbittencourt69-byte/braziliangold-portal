@@ -1,0 +1,57 @@
+import {
+  BarChart3,
+  Building2,
+  CalendarDays,
+  CheckCircle2,
+  FileSignature,
+  FileText,
+  Frame,
+  House,
+  Images,
+  Lightbulb,
+  Package,
+  Palette,
+  PlugZap,
+  Send,
+  Sparkles,
+  SquareKanban,
+  type LucideIcon,
+} from "lucide-react";
+
+export interface NavItem {
+  href: string;
+  label: string;
+  /** Nome no menu da agência, quando difere do cliente (ex.: Pedido → Pedidos). */
+  agencyLabel?: string;
+  short?: string;
+  icon: LucideIcon;
+  /** Fase em que a tela fica pronta (2 e 3 aparecem como "em breve"). */
+  phase?: 2 | 3;
+  agencyOnly?: boolean;
+  badge?: "approvals" | "requests";
+}
+
+export const NAV: NavItem[] = [
+  { href: "/inicio", label: "Início", icon: House },
+  { href: "/calendario", label: "Calendário", icon: CalendarDays },
+  { href: "/aprovacoes", label: "Aprovações", icon: CheckCircle2, badge: "approvals" },
+  { href: "/criativos", label: "Criativos", icon: Images },
+  { href: "/catalogo", label: "Catálogo", icon: Package },
+  { href: "/moldura", label: "Moldura", icon: Frame },
+  { href: "/pedido", label: "Pedido", agencyLabel: "Pedidos", icon: Send, badge: "requests" },
+  { href: "/producao", label: "Produção", icon: SquareKanban, agencyOnly: true },
+  { href: "/insights", label: "Insights IA", short: "Insights", icon: Sparkles, phase: 2 },
+  { href: "/relatorios", label: "Relatórios", icon: FileText, phase: 2 },
+  { href: "/marca", label: "Marca", icon: Palette, phase: 2 },
+  { href: "/ideias", label: "Ideias e Referências", short: "Ideias", icon: Lightbulb, phase: 2 },
+  { href: "/clientes", label: "Clientes", icon: Building2, agencyOnly: true },
+  { href: "/contratos", label: "Contratos", icon: FileSignature, agencyOnly: true, phase: 2 },
+  { href: "/integracoes", label: "Integrações", icon: PlugZap, agencyOnly: true, phase: 3 },
+];
+
+export const TAB_BAR = {
+  client: ["/inicio", "/calendario", "/aprovacoes", "/moldura"],
+  agency: ["/inicio", "/calendario", "/aprovacoes", "/producao"],
+};
+
+export { BarChart3 };

@@ -1,0 +1,455 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { EntryLoader } from "@/components/route-loader";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useTheme } from "next-themes";
+import { AnimatePresence, motion } from "motion/react";
+import { Bell, Check, ChevronsUpDown, LogOut, Monitor, Moon, MoreHorizontal, RotateCcw, Sun, Link2 } from "lucide-react";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
+import { Logotype } from "@/components/logotype";
+import { NAV, TAB_BAR, type NavItem } from "@/lib/nav";
+import { useStore } from "@/lib/store";
+import { relative } from "@/lib/dates";
+import { Avatar, Empty, IconButton, Modal } from "./kit";
+import type { Client } from "@/lib/types";
+
+function useClickOutside(ref: React.RefObject<HTMLElement | null>, onOut: () => void, active: boolean) {
+  useEffect(() => {
+    if (!active) return;
+    const h = (e: PointerEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) onOut();
+    };
+    document.addEventListener("pointerdown", h);
+    return () => document.removeEventListener("pointerdown", h);
+  }, [ref, onOut, active]);
+}
+
+export function Popover({ open, onClose, children, className }: { open: boolean; onClose: () => void; children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useClickOutside(ref, onClose, open);
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          ref={ref}
+          initial={{ opacity: 0, scale: 0.96, y: -4 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          exit={{ opacity: 0, scale: 0.97, y: -2 }}
+          transition={{ duration: 0.16 }}
+          className={cn("absolute z-40 overflow-hidden rounded-[4px] border border-hairline bg-elevated shadow-[var(--shadow-float)]", className)}
+        >
+          {children}
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
+/** Marca do cliente no menu e no topo: o mesmo letreiro em texto da tela de carregamento. */
+export function Wordmark({ client, className }: { client: Client; className?: string }) {
+  return <Logotype text={client.logoText || client.name} className={cn("block truncate text-[11px] text-label", className)} />;
+}
+
+function usePending() {
+  const { posts } = useStore();
+  return posts.filter((p) => p.status === "aguardando").length;
+}
+
+/** Pedidos de arte ainda não vistos pela agência (situação "novo") do cliente atual. */
+function useNewRequests() {
+  const { db, client } = useStore();
+  return db.requests.filter((r) => r.clientId === client?.id && r.status === "novo").length;
+}
+
+function ClientSwitcher() {
+  const { db, client, switchClient, can } = useStore();
+  const [open, setOpen] = useState(false);
+  if (!client) return null;
+  if (!can("clients.all")) {
+    return (
+      <div className="px-2 py-1.5">
+        <Wordmark client={client} />
+        <p className="mt-1.5 text-[12px] text-label-2">@{client.handle}</p>
+      </div>
+    );
+  }
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className="flex w-full items-center gap-2 rounded-[4px] px-2 py-1.5 text-left transition-colors hover:bg-fill"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+      >
+        <div className="min-w-0 flex-1">
+          <Wordmark client={client} />
+          <p className="mt-1.5 truncate text-[12px] text-label-2">@{client.handle}</p>
+        </div>
+        <ChevronsUpDown className="size-4 text-label-3" />
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} className="top-full left-0 mt-1 w-64 p-1.5">
+        <p className="px-2.5 pt-1.5 pb-1 text-[12px] text-label-2">Clientes da agência</p>
+        {db.clients.map((c) => {
+          const pend = db.posts.filter((p) => p.clientId === c.id && p.status === "aguardando").length;
+          return (
+            <button
+              key={c.id}
+              onClick={() => {
+                switchClient(c.id);
+                setOpen(false);
+              }}
+              className="flex w-full items-center gap-2.5 rounded-[4px] px-2.5 py-2 text-left hover:bg-fill"
+            >
+              <span className="size-3 rounded-full" style={{ background: c.brandColor }} />
+              <span className="flex-1 truncate text-[14px]">{c.name}</span>
+              {pend > 0 && <span className="text-[12px] text-label-2 tabular-nums">{pend}</span>}
+              {c.id === client.id && <Check className="size-4 text-label" />}
+            </button>
+          );
+        })}
+      </Popover>
+    </div>
+  );
+}
+
+/** Item do menu como palavra: ativo em destaque, demais em cinza ("Início. Calendário."). */
+function NavLink({ item, active, count, large }: { item: NavItem; active: boolean; count: number; large?: boolean }) {
+  return (
+    <Link
+      href={item.href}
+      className={cn(
+        "group flex items-baseline gap-2 py-[3px] font-medium tracking-[-0.02em] transition-colors",
+        large ? "text-[19px] leading-[1.25]" : "text-[14px] leading-[1.5]",
+        active ? "text-label" : "text-label-3 hover:text-label-2"
+      )}
+    >
+      <span className="truncate">
+        {item.label}
+        <span className={cn(active ? "text-label" : "text-transparent group-hover:text-label-3")}>.</span>
+      </span>
+      {count > 0 && <sup className="text-[11px] font-medium text-label tabular-nums">{count}</sup>}
+      {item.phase && <span className="micro ml-auto !text-[9px] !text-label-3">Em breve</span>}
+    </Link>
+  );
+}
+
+function UserMenu({ compact }: { compact?: boolean }) {
+  const { me, logout, resetDemo, session, mode } = useStore();
+  const { theme, setTheme } = useTheme();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  if (!me) return null;
+  const themes = [
+    { v: "light", label: "Claro", icon: Sun },
+    { v: "dark", label: "Escuro", icon: Moon },
+    { v: "system", label: "Automático", icon: Monitor },
+  ];
+  return (
+    <div className="relative">
+      <button
+        onClick={() => setOpen((o) => !o)}
+        className={cn("flex items-center gap-2.5 rounded-[4px] text-left transition-colors hover:bg-fill", compact ? "p-1" : "w-full px-2 py-2")}
+        aria-label="Conta e preferências"
+      >
+        <Avatar user={me} size={compact ? 30 : 32} />
+        {!compact && (
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[14px] font-medium">{me.name}</p>
+            <p className="truncate text-[12px] text-label-2">{me.role === "agency" ? "Agência" : "Cliente"}</p>
+          </div>
+        )}
+      </button>
+      <Popover open={open} onClose={() => setOpen(false)} className={cn("w-64 p-1.5", compact ? "top-full right-0 mt-2" : "bottom-full left-0 mb-2")}>
+        <div className="px-2.5 py-2">
+          <p className="text-[14px] font-medium">{me.name}</p>
+          <p className="text-[12px] text-label-2">{me.email}</p>
+          {session?.via === "link" && (
+            <p className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-label-2">
+              <Link2 className="size-3" /> Entrou pelo link de acesso rápido
+            </p>
+          )}
+        </div>
+        <div className="my-1 h-px bg-hairline" />
+        <p className="px-2.5 pt-1 pb-1 text-[12px] text-label-2">Aparência</p>
+        <div className="grid grid-cols-3 gap-1 px-1 pb-1">
+          {themes.map((t) => (
+            <button
+              key={t.v}
+              onClick={() => setTheme(t.v)}
+              className={cn("flex flex-col items-center gap-1 rounded-[4px] py-2 text-[12px]", theme === t.v ? "bg-fill-2 text-label" : "text-label-2 hover:bg-fill")}
+            >
+              <t.icon className="size-4" />
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <div className="my-1 h-px bg-hairline" />
+        {mode === "local" && (
+          <button
+            onClick={async () => {
+              await resetDemo();
+              setOpen(false);
+              toast.success("Dados de exemplo restaurados");
+            }}
+            className="flex w-full items-center gap-2.5 rounded-[4px] px-2.5 py-2 text-[14px] hover:bg-fill"
+          >
+            <RotateCcw className="size-4 text-label-2" /> Restaurar dados de exemplo
+          </button>
+        )}
+        <button
+          onClick={() => {
+            logout();
+            router.replace("/login");
+          }}
+          className="flex w-full items-center gap-2.5 rounded-[4px] px-2.5 py-2 text-[14px] text-danger hover:bg-fill"
+        >
+          <LogOut className="size-4" /> Sair
+        </button>
+      </Popover>
+    </div>
+  );
+}
+
+function Bell_() {
+  const { db, me, markRead } = useStore();
+  const router = useRouter();
+  const [open, setOpen] = useState(false);
+  const mine = useMemo(() => db.notifications.filter((n) => n.userId === me?.id), [db.notifications, me]);
+  const unread = mine.filter((n) => !n.read).length;
+  return (
+    <div className="relative">
+      <IconButton
+        label={unread ? `Notificações, ${unread} não lidas` : "Notificações"}
+        onClick={() => {
+          if (window.matchMedia("(max-width: 640px)").matches) router.push("/notificacoes");
+          else setOpen((o) => !o);
+        }}
+      >
+        <Bell strokeWidth={1.8} />
+        {unread > 0 && (
+          <span className="absolute top-1 right-1 min-w-4 rounded-full bg-ink px-1 text-center text-[10px] leading-4 font-medium text-on-ink tabular-nums ring-2 ring-canvas">
+            {unread > 9 ? "9+" : unread}
+          </span>
+        )}
+      </IconButton>
+      <Popover open={open} onClose={() => setOpen(false)} className="top-full right-0 mt-2 w-[380px]">
+        <div className="flex items-center justify-between px-4 pt-3.5 pb-2">
+          <p className="text-[15px] font-semibold">Notificações</p>
+          {unread > 0 && (
+            <button className="text-[13px] text-label-2 hover:text-label" onClick={() => markRead()}>
+              Marcar todas como lidas
+            </button>
+          )}
+        </div>
+        <div className="max-h-[420px] overflow-y-auto">
+          {mine.length === 0 && <Empty title="Nada por aqui" text="Você será avisado quando algo precisar da sua atenção." />}
+          {mine.slice(0, 8).map((n) => (
+            <Link
+              key={n.id}
+              href={n.href}
+              onClick={() => {
+                markRead(n.id);
+                setOpen(false);
+              }}
+              className="flex gap-3 border-t border-hairline px-4 py-3 hover:bg-fill"
+            >
+              <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.read ? "bg-transparent" : "bg-lime ring-1 ring-black/10")} />
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-medium">{n.title}</p>
+                <p className="line-clamp-2 text-[13px] text-label-2">{n.body}</p>
+                <p className="mt-0.5 text-[12px] text-label-3">{relative(n.createdAt)}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+        <Link href="/notificacoes" onClick={() => setOpen(false)} className="block border-t border-hairline px-4 py-2.5 text-center text-[14px] font-medium hover:bg-fill">
+          Ver todas
+        </Link>
+      </Popover>
+    </div>
+  );
+}
+
+export function AppShell({ children }: { children: ReactNode }) {
+  const { session, me, client } = useStore();
+  const router = useRouter();
+  const pathname = usePathname();
+  const pending = usePending();
+  const newRequests = useNewRequests();
+  const [more, setMore] = useState(false);
+
+  useEffect(() => {
+    if (!session) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+  }, [session, router, pathname]);
+
+  // Cor da marca no documento inteiro (modais e toasts ficam fora do shell).
+  const brand = client?.brandColor;
+  useEffect(() => {
+    if (!brand) return;
+    document.documentElement.style.setProperty("--brand", brand);
+    return () => {
+      document.documentElement.style.removeProperty("--brand");
+    };
+  }, [brand]);
+
+  if (!session || !me || !client) return null;
+
+  const isAgency = me.role === "agency";
+  // Mesmo menu para os dois lados, com o nome de cada lado (Pedido no cliente, Pedidos na agência).
+  const nav = NAV.map((i) => (isAgency && i.agencyLabel ? { ...i, label: i.agencyLabel } : i));
+  const countFor = (i: NavItem) => (i.badge === "approvals" ? pending : i.badge === "requests" && isAgency ? newRequests : 0);
+  const items = nav.filter((i) => isAgency || !i.agencyOnly);
+  const main = items.filter((i) => !i.agencyOnly && !i.phase);
+  const soon = items.filter((i) => !i.agencyOnly && i.phase);
+  const agency = items.filter((i) => i.agencyOnly);
+  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  const tabs = TAB_BAR[me.role].map((h) => nav.find((n) => n.href === h)!);
+  const current = nav.find((n) => isActive(n.href));
+
+  return (
+    <div style={{ ["--brand" as string]: client.brandColor, ["--brand-accent" as string]: client.accentColor ?? client.brandColor }} className="min-h-dvh">
+      {/* Barra lateral (desktop) */}
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col border-r border-hairline lg:flex">
+        <div className="px-4 pt-6 pb-6">
+          <ClientSwitcher />
+        </div>
+        <nav className="flex-1 space-y-8 overflow-y-auto px-6 pb-6" aria-label="Principal">
+          <div>
+            <p className="micro mb-3">01 — Portal</p>
+            {main.map((i) => (
+              <NavLink key={i.href} item={i} active={isActive(i.href)} count={countFor(i)} large />
+            ))}
+          </div>
+          <div>
+            <p className="micro mb-2.5">02 — Inteligência e gestão</p>
+            {soon.map((i) => (
+              <NavLink key={i.href} item={i} active={isActive(i.href)} count={countFor(i)} />
+            ))}
+          </div>
+          {isAgency && (
+            <div>
+              <p className="micro mb-2.5">03 — Agência</p>
+              {agency.map((i) => (
+                <NavLink key={i.href} item={i} active={isActive(i.href)} count={countFor(i)} />
+              ))}
+            </div>
+          )}
+        </nav>
+        <div className="border-t border-hairline p-3">
+          <UserMenu />
+        </div>
+      </aside>
+
+      {/* Barra superior */}
+      <header className="glass sticky top-0 z-20 border-b border-hairline pt-[env(safe-area-inset-top)] lg:ml-[252px] lg:border-transparent">
+        <div className="mx-auto flex h-14 max-w-[1280px] items-center gap-3 px-4 sm:px-6 lg:px-10">
+          <div className="min-w-0 flex-1 lg:hidden">
+            {isAgency ? (
+              <MobileClientSwitch />
+            ) : (
+              <Wordmark client={client} />
+            )}
+          </div>
+          <p className="micro hidden flex-1 lg:block">
+            <span className="text-label-3">{client.name}</span>
+            <span className="mx-2 text-label-3">—</span>
+            <span className="text-label">{current?.label}</span>
+          </p>
+          <Bell_ />
+          <div className="lg:hidden">
+            <UserMenu compact />
+          </div>
+        </div>
+      </header>
+
+      <EntryLoader client={client} />
+
+      <main className="lg:ml-[252px]">
+        <div className="mx-auto max-w-[1280px] px-4 pt-6 pb-[calc(96px+env(safe-area-inset-bottom))] sm:px-6 sm:pt-8 lg:px-10 lg:pb-16">{children}</div>
+      </main>
+
+      {/* Barra de abas (celular) */}
+      <nav className="glass fixed inset-x-0 bottom-0 z-30 border-t border-hairline pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Abas">
+        <div className="mx-auto grid max-w-lg grid-cols-5">
+          {tabs.map((t) => {
+            const active = isActive(t.href);
+            const Icon = t.icon;
+            return (
+              <Link key={t.href} href={t.href} className={cn("relative flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10px] font-medium", active ? "text-label" : "text-label-3")}>
+                <span className={cn("absolute top-0 h-px w-8 transition-colors", active ? "bg-label" : "bg-transparent")} />
+                <Icon className="size-[22px]" strokeWidth={1.4} />
+                {t.short ?? t.label}
+                {countFor(t) > 0 && (
+                  <span className="absolute top-1 left-[calc(50%+8px)] min-w-4 rounded-full bg-ink px-1 text-center text-[10px] leading-4 font-medium text-on-ink">{countFor(t)}</span>
+                )}
+              </Link>
+            );
+          })}
+          <button onClick={() => setMore(true)} className={cn("flex flex-col items-center gap-0.5 pt-2 pb-1.5 text-[10px] font-medium", more ? "text-label" : "text-label-3")}>
+            <MoreHorizontal className="size-6" strokeWidth={1.6} />
+            Mais
+          </button>
+        </div>
+      </nav>
+
+      <Modal open={more} onClose={() => setMore(false)} title="Mais">
+        {/* Menu em palavras grandes, como o menu do celular da referência. */}
+        <div className="pb-4">
+          {items
+            .filter((i) => !TAB_BAR[me.role].includes(i.href))
+            .map((i) => (
+              <Link
+                key={i.href}
+                href={i.href}
+                onClick={() => setMore(false)}
+                className={cn(
+                  "flex items-baseline gap-3 py-1 text-[28px] leading-[1.15] font-medium tracking-[-0.035em]",
+                  isActive(i.href) ? "text-label" : i.phase ? "text-label-3" : "text-label-2"
+                )}
+              >
+                <span>
+                  {i.label}
+                  <span className={isActive(i.href) ? "" : "text-transparent"}>.</span>
+                </span>
+                {i.phase && <span className="micro !text-label-3">Em breve</span>}
+              </Link>
+            ))}
+        </div>
+      </Modal>
+    </div>
+  );
+}
+
+function MobileClientSwitch() {
+  const { db, client, switchClient } = useStore();
+  if (!client) return null;
+  return (
+    <label className="relative inline-flex max-w-full items-center gap-1.5">
+      <Wordmark client={client} />
+      <ChevronsUpDown className="size-3.5 shrink-0 text-label-3" />
+      <select
+        aria-label="Trocar de cliente"
+        className="absolute inset-0 opacity-0"
+        value={client.id}
+        onChange={(e) => switchClient(e.target.value)}
+      >
+        {db.clients.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Bloqueia telas exclusivas da agência. */
+export function AgencyOnly({ children }: { children: ReactNode }) {
+  const { me } = useStore();
+  if (me?.role !== "agency")
+    return <Empty title="Área exclusiva da agência" text="Esta tela não faz parte do portal do cliente." />;
+  return <>{children}</>;
+}

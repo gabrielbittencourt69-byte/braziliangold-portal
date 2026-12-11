@@ -1,0 +1,96 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { ChevronRight, Plus } from "lucide-react";
+import { useNow, useStore } from "@/lib/store";
+import { deliveries } from "@/lib/metrics";
+import { AgencyOnly } from "@/components/shell";
+import { Button, PageHeader } from "@/components/kit";
+
+export default function ClientesPage() {
+  return (
+    <AgencyOnly>
+      <Clientes />
+    </AgencyOnly>
+  );
+}
+
+function Clientes() {
+  const { db, switchClient } = useStore();
+  const router = useRouter();
+  const now = useNow(60_000);
+
+  return (
+    <>
+      <PageHeader
+        title="Clientes"
+        subtitle="Cada cliente vê apenas o próprio portal, com a marca dele."
+        actions={
+          <Button size="sm" disabled title="Fase 3">
+            <Plus /> Novo cliente (em breve)
+          </Button>
+        }
+      />
+      <div className="overflow-hidden tile">
+        <div className="hidden grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_24px] gap-4 border-b border-hairline px-5 py-2.5 text-[12px] font-medium text-label-2 md:grid">
+          <span>Cliente</span>
+          <span>Pendências</span>
+          <span>Atrasos</span>
+          <span>Entregas do mês</span>
+          <span>Saúde</span>
+          <span />
+        </div>
+        {db.clients.map((c) => {
+          const posts = db.posts.filter((p) => p.clientId === c.id);
+          const pending = posts.filter((p) => p.status === "aguardando");
+          const late = pending.filter((p) => p.deadline && new Date(p.deadline).getTime() < now).length;
+          const ajustes = posts.filter((p) => p.status === "ajuste").length;
+          const d = deliveries(posts, c, new Date(now));
+          const health = late > 0 ? { label: "Atenção", color: "var(--st-ajuste)" } : ajustes > 1 || pending.length > 5 ? { label: "Acompanhar", color: "var(--st-aguardando)" } : { label: "Em dia", color: "var(--st-aprovado)" };
+          return (
+            <button
+              key={c.id}
+              onClick={() => {
+                switchClient(c.id);
+                router.push("/inicio");
+              }}
+              className="grid w-full grid-cols-[minmax(0,1fr)_24px] items-center gap-4 border-hairline px-5 py-4 text-left transition-colors hover:bg-fill/60 md:grid-cols-[minmax(0,2fr)_repeat(4,minmax(0,1fr))_24px] [&:not(:last-child)]:border-b"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center rounded-full font-serif text-[15px] text-white" style={{ background: c.brandColor }}>
+                  {c.name.slice(0, 1)}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-[15px] font-medium">{c.name}</p>
+                  <p className="truncate text-[13px] text-label-2">
+                    @{c.handle}, {c.subdomain}.portal
+                  </p>
+                  <p className="mt-1 text-[13px] text-label-2 md:hidden">
+                    {pending.length} pendentes, {late} atrasadas, {d.total}/{d.contracted} entregas
+                  </p>
+                </div>
+              </div>
+              <span className="hidden text-[15px] tabular-nums md:block">{pending.length}</span>
+              <span className="hidden text-[15px] tabular-nums md:block" style={{ color: late ? "var(--st-ajuste)" : undefined }}>
+                {late}
+              </span>
+              <span className="hidden md:block">
+                <span className="text-[15px] tabular-nums">
+                  {d.total}/{d.contracted}
+                </span>
+                <span className="mt-1 block h-1 w-full max-w-24 overflow-hidden rounded-full bg-fill">
+                  <span className="block h-full rounded-full" style={{ width: `${Math.min(100, (d.total / Math.max(1, d.contracted)) * 100)}%`, background: c.brandColor }} />
+                </span>
+              </span>
+              <span className="hidden items-center gap-1.5 text-[14px] md:flex" style={{ color: health.color }}>
+                <span className="size-2 rounded-full" style={{ background: health.color }} />
+                {health.label}
+              </span>
+              <ChevronRight className="size-5 text-label-3" />
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
