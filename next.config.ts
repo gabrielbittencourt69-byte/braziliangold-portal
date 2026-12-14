@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
         ],
       },
+      {
+        // Modelo do "Remover fundo" (46 MB): o aparelho baixa uma vez só. Arquivo novo = nome novo.
+        source: "/modelos/:file*.onnx",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
     ];
   },
   poweredByHeader: false,

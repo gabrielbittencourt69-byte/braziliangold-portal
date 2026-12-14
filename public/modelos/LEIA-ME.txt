@@ -1,0 +1,8 @@
+recorte-v1.onnx - remove o fundo das fotos na aba Moldura (roda no navegador).
+
+Modelo: IS-Net (general use), de Xuebin Qin e outros - https://github.com/xuebinqin/DIS
+Licença: Apache License 2.0 - https://www.apache.org/licenses/LICENSE-2.0
+Origem do arquivo ONNX: isnet-general-use.onnx do projeto rembg (MIT) - https://github.com/danielgatis/rembg
+Alterações: mantida só a saída principal; pesos das convoluções guardados em 8 bits para diminuir o download.
+
+O arquivo fica em cache por um ano: ao trocar o modelo, use um nome novo (recorte-v2.onnx).

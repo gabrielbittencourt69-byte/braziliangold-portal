@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Camera, Download, ImagePlus, RotateCcw, RotateCw, Send, ZoomIn, ZoomOut, Crosshair, Trash2 } from "lucide-react";
+import { Camera, Download, Eraser, ImagePlus, LoaderCircle, RotateCcw, RotateCw, Send, Undo2, ZoomIn, ZoomOut, Crosshair, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useMediaUrl, useStore } from "@/lib/store";
 import { FRAME_FORMATS } from "@/lib/meta";
 import { canvasToBlob, downloadBlob, loadImage } from "@/lib/image";
+import { NothingFound, removeBackground, type RemoveBgStep } from "@/lib/remove-bg";
 import { cn } from "@/lib/utils";
 import { Button, Empty, IconButton, Media, Segmented } from "./kit";
 import type { Frame, FrameFormat } from "@/lib/types";
@@ -17,6 +18,7 @@ interface T {
   rot: number; // graus
 }
 const RESET: T = { x: 0, y: 0, zoom: 1, rot: 0 };
+const CHECKER = "bg-[repeating-conic-gradient(var(--fill-2)_0_25%,transparent_0_50%)] bg-[length:22px_22px]";
 
 function draw(ctx: CanvasRenderingContext2D, W: number, H: number, photo: HTMLImageElement | null, frame: HTMLImageElement | null, t: T, bg: string | null) {
   ctx.clearRect(0, 0, W, H);
@@ -46,7 +48,16 @@ export function FrameEditor() {
   const frame = frames.find((f) => f.id === frameId) ?? frames[0] ?? null;
   const frameUrl = useMediaUrl(frame?.src);
 
-  const [photo, setPhoto] = useState<HTMLImageElement | null>(null);
+  const [original, setOriginal] = useState<HTMLImageElement | null>(null);
+  // Recorte sem fundo: fica guardado para ir e voltar do original sem refazer.
+  const [cut, setCut] = useState<HTMLImageElement | null>(null);
+  const [useCut, setUseCut] = useState(false);
+  const [cutting, setCutting] = useState<RemoveBgStep | null>(null);
+  const cutJob = useRef(0);
+  /** Cor atrás da foto recortada; null = transparente. */
+  const [backdrop, setBackdrop] = useState<string | null>(null);
+  const noBg = useCut && !!cut;
+  const photo = noBg ? cut : original;
   const [photoName, setPhotoName] = useState("foto");
   const [loadedFrame, setLoadedFrame] = useState<{ url: string; img: HTMLImageElement } | null>(null);
   const frameImg = frameUrl && loadedFrame?.url === frameUrl ? loadedFrame.img : null;
@@ -58,6 +69,9 @@ export function FrameEditor() {
   const gesture = useRef<{ dist: number; angle: number; mid: { x: number; y: number } } | null>(null);
 
   const { w: W, h: H, label, hint } = FRAME_FORMATS[format];
+  // JPG não guarda transparência: sem cor escolhida, o fundo sai branco (e a prévia já mostra assim).
+  const transparent = noBg && !backdrop && type === "png";
+  const cutBg = transparent ? null : (backdrop ?? "#ffffff");
 
   useEffect(() => {
     let alive = true;
@@ -74,9 +88,41 @@ export function FrameEditor() {
   useEffect(() => {
     const c = canvasRef.current;
     if (!c) return;
-    const id = requestAnimationFrame(() => draw(c.getContext("2d")!, W, H, photo, frameImg, t, "#1c1c1e"));
+    const id = requestAnimationFrame(() => draw(c.getContext("2d")!, W, H, photo, frameImg, t, noBg ? cutBg : "#1c1c1e"));
     return () => cancelAnimationFrame(id);
-  }, [photo, frameImg, t, W, H]);
+  }, [photo, frameImg, t, W, H, noBg, cutBg]);
+
+  const dropCut = () => {
+    cutJob.current++; // um recorte em andamento da foto anterior é descartado
+    setCut(null);
+    setUseCut(false);
+    setCutting(null);
+  };
+
+  const cutBackground = async () => {
+    if (!original) return;
+    if (cut) {
+      setUseCut(true);
+      setType(backdrop ? type : "png");
+      return;
+    }
+    const job = ++cutJob.current;
+    setCutting({ type: "working" });
+    try {
+      const img = await removeBackground(original, (s) => cutJob.current === job && setCutting(s));
+      if (cutJob.current !== job) return;
+      setCut(img);
+      setUseCut(true);
+      if (!backdrop) setType("png");
+    } catch (e) {
+      if (cutJob.current !== job) return;
+      console.error("remover fundo:", e);
+      if (e instanceof NothingFound) toast.error(e.message, { description: "Tente uma foto com o assunto mais separado do fundo." });
+      else toast.error("Não foi possível remover o fundo.", { description: "Confira a internet e tente de novo." });
+    } finally {
+      if (cutJob.current === job) setCutting(null);
+    }
+  };
 
   const openFile = async (file?: File) => {
     if (!file) return;
@@ -84,7 +130,8 @@ export function FrameEditor() {
     const url = URL.createObjectURL(file);
     try {
       const img = await loadImage(url);
-      setPhoto(img);
+      setOriginal(img);
+      dropCut();
       setPhotoName(file.name.replace(/\.[^.]+$/, ""));
       setT(RESET);
     } catch (e) {
@@ -156,9 +203,9 @@ export function FrameEditor() {
     const c = document.createElement("canvas");
     c.width = W;
     c.height = H;
-    draw(c.getContext("2d")!, W, H, photo, frameImg, t, type === "jpg" ? "#000000" : null);
+    draw(c.getContext("2d")!, W, H, photo, frameImg, t, noBg ? cutBg : type === "jpg" ? "#000000" : null);
     return canvasToBlob(c, type === "jpg" ? "image/jpeg" : "image/png", 0.95);
-  }, [W, H, photo, frameImg, t, type]);
+  }, [W, H, photo, frameImg, t, type, noBg, cutBg]);
 
   const fileName = `${(client?.name ?? "imagem").toLowerCase().replace(/\s+/g, "-")}-${format}-${photoName}`.replace(/[^a-z0-9-]/gi, "");
 
@@ -206,6 +253,12 @@ export function FrameEditor() {
   }, [frames, db.campaigns]);
 
   if (!client) return null;
+  const backdrops = [
+    { label: "Transparente", color: null },
+    { label: "Branco", color: "#ffffff" },
+    { label: "Preto", color: "#000000" },
+    { label: "Cor da marca", color: client.brandColor },
+  ].filter((b, i, all) => all.findIndex((x) => x.color === b.color) === i);
 
   return (
     <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-10">
@@ -220,9 +273,16 @@ export function FrameEditor() {
             onPointerMove={onPointerMove}
             onPointerUp={onPointerUp}
             onPointerCancel={onPointerUp}
-            className={cn("block w-full touch-none rounded-[4px] bg-fill shadow-[var(--shadow-float)] select-none", photo ? "cursor-grab active:cursor-grabbing" : "")}
+            className={cn("block w-full touch-none rounded-[4px] shadow-[var(--shadow-float)] select-none", transparent ? CHECKER : "bg-fill", photo ? "cursor-grab active:cursor-grabbing" : "")}
             aria-label="Prévia da imagem com moldura. Arraste para posicionar, use dois dedos para zoom e rotação."
           />
+          {cutting && (
+            <div role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-3 rounded-[4px] bg-black/60 px-6 text-center text-white">
+              <LoaderCircle className="size-7 animate-spin" />
+              <span className="text-[15px] font-medium">{cutting.type === "download" ? `Preparando o recorte… ${cutting.percent}%` : "Removendo o fundo…"}</span>
+              <span className="text-[12.5px] text-white/75">{cutting.type === "download" ? "Só demora assim na primeira vez neste aparelho." : "Pode levar alguns segundos."}</span>
+            </div>
+          )}
           {!photo && (
             <label className="absolute inset-0 flex cursor-pointer flex-col items-center justify-center gap-3 rounded-[4px] text-center text-white">
               <span className="grid size-14 place-items-center rounded-full bg-white/15 backdrop-blur">
@@ -288,7 +348,8 @@ export function FrameEditor() {
                 variant="plain"
                 className="hover:text-danger"
                 onClick={() => {
-                  setPhoto(null);
+                  setOriginal(null);
+                  dropCut();
                   setPhotoName("foto");
                   setT(RESET);
                 }}
@@ -367,6 +428,46 @@ export function FrameEditor() {
               <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={(e) => openFile(e.target.files?.[0])} />
             </label>
           </div>
+          {noBg ? (
+            <div className="mt-2 rounded-[4px] bg-surface p-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[14px] font-medium">Fundo removido</p>
+                <Button size="sm" variant="plain" onClick={() => setUseCut(false)}>
+                  <Undo2 /> Voltar ao original
+                </Button>
+              </div>
+              <p className="mt-2 mb-2 text-[12px] text-label-2">Cor atrás da foto</p>
+              <div className="flex flex-wrap items-center gap-2">
+                {backdrops.map((b) => (
+                  <button
+                    key={b.label}
+                    type="button"
+                    title={b.label}
+                    aria-label={b.label}
+                    aria-pressed={backdrop === b.color}
+                    onClick={() => {
+                      setBackdrop(b.color);
+                      if (!b.color) setType("png");
+                    }}
+                    style={b.color ? { background: b.color } : undefined}
+                    className={cn(
+                      "size-9 rounded-full ring-offset-2 ring-offset-surface",
+                      !b.color && "bg-[repeating-conic-gradient(var(--fill-2)_0_25%,transparent_0_50%)] bg-[length:10px_10px]",
+                      backdrop === b.color ? "ring-2 ring-label" : "ring-1 ring-hairline"
+                    )}
+                  />
+                ))}
+                <label className="inline-flex h-9 cursor-pointer items-center gap-2 rounded-full bg-fill px-3 text-[13px] font-medium hover:bg-fill-2">
+                  <input type="color" aria-label="Escolher outra cor" value={backdrop ?? "#ffffff"} onChange={(e) => setBackdrop(e.target.value)} className="size-5 cursor-pointer border-0 bg-transparent p-0" />
+                  Outra cor
+                </label>
+              </div>
+            </div>
+          ) : (
+            <Button className="mt-2 w-full" disabled={!original || !!cutting} onClick={cutBackground}>
+              <Eraser /> {cutting ? "Removendo o fundo…" : "Remover fundo da foto"}
+            </Button>
+          )}
         </section>
 
         <section className={cn(!photo && "opacity-40")}>
@@ -381,11 +482,14 @@ export function FrameEditor() {
               { value: "png", label: "PNG" },
             ]}
           />
+          {noBg && !backdrop && (
+            <p className="-mt-1 mb-3 px-1 text-[12px] text-label-2">{type === "png" ? "O PNG sai com o fundo transparente." : "JPG não tem transparência: o fundo sai branco."}</p>
+          )}
           <div className="grid gap-2">
-            <Button variant="primary" size="lg" disabled={!photo || busy} onClick={save}>
+            <Button variant="primary" size="lg" disabled={!photo || busy || !!cutting} onClick={save}>
               <Download /> Salvar imagem
             </Button>
-            <Button size="lg" disabled={!photo || busy} onClick={sendToCatalog}>
+            <Button size="lg" disabled={!photo || busy || !!cutting} onClick={sendToCatalog}>
               <Send /> Enviar para o Catálogo
             </Button>
           </div>
