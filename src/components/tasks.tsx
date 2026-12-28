@@ -14,17 +14,19 @@ const PARTS = ["Pergunte", "Mostre", "Finalize"];
 
 export function useClientTasks() {
   const { db, client } = useStore();
-  return db.tasks.filter((t) => t.clientId === client?.id).sort((a, b) => a.due.localeCompare(b.due));
+  return db.tasks.filter((t) => t.clientId === client?.id).sort((a, b) => a.recordFrom.localeCompare(b.recordFrom) || (a.publish ?? "").localeCompare(b.publish ?? ""));
 }
 
-/** "Gravar até 6 de jan", com destaque quando está perto ou atrasado. */
+/** "Gravar a partir de 4 de jan". Atrasado só depois da data de publicação. */
 function Due({ task }: { task: ClientTask }) {
   const now = useNow(60_000);
-  const days = Math.round((parseYmd(task.due).getTime() - startOfDay(new Date(now)).getTime()) / DAY);
-  const when = days < 0 ? "atrasado" : days === 0 ? "é hoje" : days === 1 ? "é amanhã" : days <= 7 ? `faltam ${days} dias` : null;
+  const today = startOfDay(new Date(now)).getTime();
+  const days = Math.round((parseYmd(task.recordFrom).getTime() - today) / DAY);
+  const late = !!task.publish && parseYmd(task.publish).getTime() < today;
+  const when = late ? "atrasado" : days <= 0 ? "já pode gravar" : days === 1 ? "começa amanhã" : days <= 7 ? `faltam ${days} dias` : null;
   return (
-    <span className={cn(days < 0 ? "text-danger" : days <= 7 ? "text-warn" : "text-label-2")}>
-      Gravar até {fmt.dayMonth(parseYmd(task.due))}
+    <span className={cn(late ? "text-danger" : days <= 0 ? "text-warn" : "text-label-2")}>
+      Gravar a partir de {fmt.dayMonth(parseYmd(task.recordFrom))}
       {when && `, ${when}`}
     </span>
   );
@@ -117,7 +119,7 @@ export function TaskItem({ task, defaultOpen = false }: { task: ClientTask; defa
                 ["Texto na tela", s.screenText],
                 ["Convite do final", s.cta],
                 ["Link da bio abre", s.bioLink],
-                ["Gravar até", fmt.weekdayDay(parseYmd(task.due))],
+                ["Gravar a partir de", fmt.weekdayDay(parseYmd(task.recordFrom))],
                 ...(task.publish ? [["Publicar em", fmt.weekdayDay(parseYmd(task.publish))]] : []),
               ] as [string, string][]
             ).map(([k, v]) => (

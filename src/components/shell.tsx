@@ -13,7 +13,7 @@ import { Logotype } from "@/components/logotype";
 import { ClientForm } from "@/components/client-form";
 import { ALWAYS_OPEN, NAV, TAB_BAR, tabBlocked, type NavItem } from "@/lib/nav";
 import { useNow, useStore } from "@/lib/store";
-import { addDays, relative, ymd } from "@/lib/dates";
+import { relative, ymd } from "@/lib/dates";
 import { Avatar, Empty, IconButton, Modal } from "./kit";
 import type { Client } from "@/lib/types";
 
@@ -65,13 +65,13 @@ function useNewRequests() {
   return db.requests.filter((r) => r.clientId === client?.id && r.status === "novo").length;
 }
 
-/** Tarefas do cliente atual: se existem e quantas pedem atenção (atrasadas ou para os próximos 7 dias). */
+/** Tarefas do cliente atual: se existem e quantas pedem atenção (a gravação já começou). */
 function useTasks() {
   const { db, client } = useStore();
   const now = useNow(60_000);
   const tasks = db.tasks.filter((t) => t.clientId === client?.id);
-  const limit = ymd(addDays(new Date(now), 7));
-  return { hasTasks: tasks.length > 0, dueTasks: tasks.filter((t) => !t.doneAt && t.due <= limit).length };
+  const today = ymd(new Date(now));
+  return { hasTasks: tasks.length > 0, dueTasks: tasks.filter((t) => !t.doneAt && t.recordFrom <= today).length };
 }
 
 /** Página mestre do administrador (todos os clientes). */

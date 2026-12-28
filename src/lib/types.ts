@@ -256,8 +256,8 @@ export interface ClientTask {
   id: string;
   clientId: string;
   title: string;
-  /** Gravar até (YYYY-MM-DD). */
-  due: string;
+  /** Gravar a partir de (YYYY-MM-DD). No banco, a coluna se chama "due". */
+  recordFrom: string;
   /** Publicação sugerida (YYYY-MM-DD). */
   publish?: string;
   script: {

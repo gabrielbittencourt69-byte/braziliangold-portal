@@ -1,10 +1,10 @@
 import type { ClientTask } from "./types";
 
 /** Roteiros de 2027 da Brazilian Gold, para o modo demonstração. No site real vêm do banco (migração 0015). */
-export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "script">[] = [
+export const ROTEIROS_2027: Pick<ClientTask, "title" | "recordFrom" | "publish" | "script">[] = [
   {
     "title": "Meu primeiro ouro do ano",
-    "due": "2027-01-04",
+    "recordFrom": "2027-01-04",
     "publish": "2027-01-08",
     "script": {
       "month": "Janeiro",
@@ -31,8 +31,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Um amor que não desbota",
-    "due": "2027-02-08",
-    "publish": "2027-02-12",
+    "recordFrom": "2027-01-18",
+    "publish": "2027-01-25",
     "script": {
       "month": "Fevereiro",
       "occasion": "Valentine’s Day, domingo, 14 de fevereiro",
@@ -58,7 +58,7 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Fé que se usa todo dia",
-    "due": "2027-03-08",
+    "recordFrom": "2027-03-08",
     "publish": "2027-03-12",
     "script": {
       "month": "Março",
@@ -85,7 +85,7 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Lista de desejos da mãe",
-    "due": "2027-04-05",
+    "recordFrom": "2027-04-05",
     "publish": "2027-04-09",
     "script": {
       "month": "Abril",
@@ -112,8 +112,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Ela merece 18k",
-    "due": "2027-05-03",
-    "publish": "2027-05-07",
+    "recordFrom": "2027-04-12",
+    "publish": "2027-04-19",
     "script": {
       "month": "Maio",
       "occasion": "Mother’s Day, domingo, 9 de maio",
@@ -139,7 +139,7 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Presente de peso",
-    "due": "2027-06-07",
+    "recordFrom": "2027-06-07",
     "publish": "2027-06-11",
     "script": {
       "month": "Junho",
@@ -166,8 +166,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Brilho de verão",
-    "due": "2027-07-05",
-    "publish": "2027-07-09",
+    "recordFrom": "2027-06-07",
+    "publish": "2027-06-14",
     "script": {
       "month": "Julho",
       "occasion": "Independence Day, domingo, 4 de julho",
@@ -193,7 +193,7 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Comece o Natal agora",
-    "due": "2027-08-09",
+    "recordFrom": "2027-08-09",
     "publish": "2027-08-13",
     "script": {
       "month": "Agosto",
@@ -220,8 +220,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Você trabalhou por isso",
-    "due": "2027-09-06",
-    "publish": "2027-09-10",
+    "recordFrom": "2027-08-09",
+    "publish": "2027-08-16",
     "script": {
       "month": "Setembro",
       "occasion": "Labor Day, segunda, 6 de setembro",
@@ -247,7 +247,7 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Lista VIP Black Friday",
-    "due": "2027-10-04",
+    "recordFrom": "2027-10-04",
     "publish": "2027-10-08",
     "script": {
       "month": "Outubro",
@@ -274,7 +274,7 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Black Friday do ouro 18k",
-    "due": "2027-11-08",
+    "recordFrom": "2027-11-08",
     "publish": "2027-11-12",
     "script": {
       "month": "Novembro",
@@ -301,7 +301,7 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "O presente que fica",
-    "due": "2027-12-06",
+    "recordFrom": "2027-12-06",
     "publish": "2027-12-10",
     "script": {
       "month": "Dezembro",

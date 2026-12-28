@@ -51,7 +51,7 @@ export async function fetchAll(sb: SupabaseClient): Promise<Db> {
   db.requests.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   db.ideas.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   db.creations.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  db.tasks.sort((a, b) => a.due.localeCompare(b.due));
+  db.tasks.sort((a, b) => a.recordFrom.localeCompare(b.recordFrom) || (a.publish ?? "").localeCompare(b.publish ?? ""));
   await signAll(sb, db);
   return db;
 }
