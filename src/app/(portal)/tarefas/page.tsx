@@ -71,7 +71,7 @@ export default function TarefasPage() {
             steps={[
               { title: "Olhe para a câmera e diga a primeira frase." },
               { title: "Traga a peça para perto e fale dela." },
-              { title: "Diga o próximo passo. Quase sempre é o link da bio." },
+              { title: "Diga o próximo passo: abrir o link da bio, comentar ou enviar o vídeo." },
             ]}
           />
         </div>

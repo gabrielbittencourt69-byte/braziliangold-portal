@@ -73,11 +73,11 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "recordFrom" | "publish" 
           "do": "Segure o pingente na palma da mão, perto da janela."
         },
         {
-          "say": "Quer ver outros pingentes? Estão todos no link da bio.",
+          "say": "Quer ver outros pingentes? Comente aqui que eu te mando.",
           "do": "Volte a olhar para a câmera e sorria no final."
         }
       ],
-      "cta": "Link na bio",
+      "cta": "Comente aqui",
       "prep": "Um crucifixo ou uma medalha",
       "screenText": "Fé em ouro 18k",
       "bioLink": "Pingentes religiosos"
@@ -154,11 +154,11 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "recordFrom" | "publish" 
           "do": "Deixe a corrente cair na mão, para mostrar o peso."
         },
         {
-          "say": "Qual destas tem a cara do seu pai? Veja os modelos no link da bio.",
+          "say": "Qual destas tem a cara do seu pai? Comente aqui que eu te mando os modelos.",
           "do": "Volte a olhar para a câmera e sorria no final."
         }
       ],
-      "cta": "Link na bio",
+      "cta": "Comente aqui",
       "prep": "Uma corrente masculina e uma camisa dobrada",
       "screenText": "Mais uma camisa? Não!",
       "bioLink": "Peças masculinas"
@@ -208,11 +208,11 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "recordFrom" | "publish" 
           "do": "Coloque a peça na caixinha e escreva um nome na etiqueta."
         },
         {
-          "say": "Dá tempo de escolher com calma. Clica no link da bio e reserve a sua.",
+          "say": "Dá tempo de escolher com calma. Comente aqui que eu te mando como funciona.",
           "do": "Volte a olhar para a câmera e sorria no final."
         }
       ],
-      "cta": "Link na bio",
+      "cta": "Comente aqui",
       "prep": "Uma peça, caixinha e etiqueta",
       "screenText": "Natal resolvido desde agosto",
       "bioLink": "Como funciona o layaway"
@@ -316,11 +316,11 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "recordFrom" | "publish" 
           "do": "Abra a caixinha devagar, virada para a câmera."
         },
         {
-          "say": "Clica no link da bio e veja o que ainda chega antes do Natal.",
+          "say": "Comente aqui que eu te mando o que ainda chega antes do Natal.",
           "do": "Volte a olhar para a câmera e sorria no final."
         }
       ],
-      "cta": "Link na bio",
+      "cta": "Comente aqui",
       "prep": "Caixinha, laço e uma peça",
       "screenText": "O presente que fica",
       "bioLink": "Presentes de Natal e prazos"
