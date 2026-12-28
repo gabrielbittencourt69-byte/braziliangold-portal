@@ -4,8 +4,8 @@ import type { ClientTask } from "./types";
 export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "script">[] = [
   {
     "title": "Meu primeiro ouro do ano",
-    "due": "2027-01-06",
-    "publish": "2027-01-11",
+    "due": "2027-01-04",
+    "publish": "2027-01-08",
     "script": {
       "month": "Janeiro",
       "occasion": "Ano-Novo",
@@ -31,8 +31,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Um amor que não desbota",
-    "due": "2027-01-18",
-    "publish": "2027-01-25",
+    "due": "2027-02-08",
+    "publish": "2027-02-12",
     "script": {
       "month": "Fevereiro",
       "occasion": "Valentine’s Day, domingo, 14 de fevereiro",
@@ -58,8 +58,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Fé que se usa todo dia",
-    "due": "2027-02-22",
-    "publish": "2027-03-01",
+    "due": "2027-03-08",
+    "publish": "2027-03-12",
     "script": {
       "month": "Março",
       "occasion": "Páscoa, domingo, 28 de março",
@@ -85,8 +85,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Lista de desejos da mãe",
-    "due": "2027-03-29",
-    "publish": "2027-04-05",
+    "due": "2027-04-05",
+    "publish": "2027-04-09",
     "script": {
       "month": "Abril",
       "occasion": "Preparação para o Dia das Mães",
@@ -112,8 +112,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Ela merece 18k",
-    "due": "2027-04-12",
-    "publish": "2027-04-19",
+    "due": "2027-05-03",
+    "publish": "2027-05-07",
     "script": {
       "month": "Maio",
       "occasion": "Mother’s Day, domingo, 9 de maio",
@@ -139,8 +139,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Presente de peso",
-    "due": "2027-05-17",
-    "publish": "2027-05-24",
+    "due": "2027-06-07",
+    "publish": "2027-06-11",
     "script": {
       "month": "Junho",
       "occasion": "Father’s Day, domingo, 20 de junho",
@@ -166,8 +166,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Brilho de verão",
-    "due": "2027-06-07",
-    "publish": "2027-06-14",
+    "due": "2027-07-05",
+    "publish": "2027-07-09",
     "script": {
       "month": "Julho",
       "occasion": "Independence Day, domingo, 4 de julho",
@@ -193,8 +193,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Comece o Natal agora",
-    "due": "2027-07-26",
-    "publish": "2027-08-02",
+    "due": "2027-08-09",
+    "publish": "2027-08-13",
     "script": {
       "month": "Agosto",
       "occasion": "Sem feriado principal",
@@ -220,8 +220,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Você trabalhou por isso",
-    "due": "2027-08-09",
-    "publish": "2027-08-16",
+    "due": "2027-09-06",
+    "publish": "2027-09-10",
     "script": {
       "month": "Setembro",
       "occasion": "Labor Day, segunda, 6 de setembro",
@@ -247,8 +247,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Lista VIP Black Friday",
-    "due": "2027-09-27",
-    "publish": "2027-10-04",
+    "due": "2027-10-04",
+    "publish": "2027-10-08",
     "script": {
       "month": "Outubro",
       "occasion": "Preparação para a Black Friday",
@@ -274,8 +274,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "Black Friday do ouro 18k",
-    "due": "2027-11-15",
-    "publish": "2027-11-22",
+    "due": "2027-11-08",
+    "publish": "2027-11-12",
     "script": {
       "month": "Novembro",
       "occasion": "Black Friday, sexta, 26 de novembro",
@@ -301,8 +301,8 @@ export const ROTEIROS_2027: Pick<ClientTask, "title" | "due" | "publish" | "scri
   },
   {
     "title": "O presente que fica",
-    "due": "2027-11-22",
-    "publish": "2027-11-30",
+    "due": "2027-12-06",
+    "publish": "2027-12-10",
     "script": {
       "month": "Dezembro",
       "occasion": "Natal, sábado, 25 de dezembro",
