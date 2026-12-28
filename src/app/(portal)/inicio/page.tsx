@@ -12,6 +12,7 @@ import { latest, PostRow, PostThumb } from "@/components/post";
 import { cn } from "@/lib/utils";
 import { Logotype } from "@/components/logotype";
 import { tabBlocked } from "@/lib/nav";
+import { NextTask } from "@/components/tasks";
 import type { Post } from "@/lib/types";
 
 function greeting(h: number) {
@@ -134,6 +135,8 @@ export default function InicioPage() {
 
       {/* Dados do mês */}
       {tiles.length > 0 && <div className="mt-12 grid grid-cols-2 gap-x-6 gap-y-8 lg:grid-cols-4 lg:gap-x-10">{tiles}</div>}
+
+      {can("/tarefas") && <NextTask className="mt-12" />}
 
       {/* Fila, entregas e avisos */}
       <div className={cn("mt-16 grid gap-12 lg:gap-14", canApprove && "lg:grid-cols-[minmax(0,1fr)_320px]")}>

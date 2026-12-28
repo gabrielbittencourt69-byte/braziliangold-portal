@@ -6,6 +6,7 @@ import type {
   Campaign,
   CatalogItem,
   Client,
+  ClientTask,
   Db,
   Creation,
   Frame,
@@ -32,6 +33,7 @@ export const TABLE_KEYS = [
   "requests",
   "ideas",
   "creations",
+  "tasks",
   "notifications",
 ] as const;
 export type TableKey = (typeof TABLE_KEYS)[number];
@@ -314,6 +316,29 @@ export const MAPPERS: { [K in TableKey]: Mapper<K> } = {
       createdAt: iso(r.created_at),
       createdBy: s(r.created_by) ?? "",
       finishedAt: r.finished_at ? iso(r.finished_at) : undefined,
+    }),
+  },
+  tasks: {
+    table: "client_tasks",
+    toRow: (t: ClientTask) => ({
+      id: t.id,
+      client_id: t.clientId,
+      title: t.title,
+      due: t.due,
+      publish: t.publish ?? null,
+      script: t.script,
+      done_at: t.doneAt ?? null,
+      done_by: t.doneBy || null,
+    }),
+    fromRow: (r) => ({
+      id: String(r.id),
+      clientId: String(r.client_id),
+      title: String(r.title),
+      due: String(r.due).slice(0, 10),
+      publish: r.publish ? String(r.publish).slice(0, 10) : undefined,
+      script: r.script as ClientTask["script"],
+      doneAt: r.done_at ? iso(r.done_at) : undefined,
+      doneBy: s(r.done_by),
     }),
   },
   notifications: {

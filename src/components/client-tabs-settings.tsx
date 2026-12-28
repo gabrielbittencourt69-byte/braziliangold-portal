@@ -4,15 +4,16 @@ import { useState } from "react";
 import { Lock } from "lucide-react";
 import { toast } from "sonner";
 import { useStore } from "@/lib/store";
-import { CLIENT_TABS } from "@/lib/nav";
+import { clientTabs } from "@/lib/nav";
 import type { Client } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button, Modal } from "@/components/kit";
 
 /** Quantas abas o cliente vê, para mostrar em listas. */
-export function tabsStatus(client: Client) {
-  const blocked = (client.blockedTabs ?? []).filter((h) => CLIENT_TABS.some((t) => t.href === h)).length;
-  return { blocked, open: CLIENT_TABS.length - blocked, total: CLIENT_TABS.length };
+export function tabsStatus(client: Client, hasTasks: boolean) {
+  const all = clientTabs(hasTasks);
+  const blocked = (client.blockedTabs ?? []).filter((h) => all.some((t) => t.href === h)).length;
+  return { blocked, open: all.length - blocked, total: all.length };
 }
 
 /** Agência: escolhe quais abas do portal o cliente vê. Início fica sempre liberado. */
@@ -25,7 +26,8 @@ export function ClientTabsSettings({ client, onClose }: { client: Client | null;
 }
 
 function Form({ client, onClose }: { client: Client; onClose: () => void }) {
-  const { setBlockedTabs } = useStore();
+  const { db, setBlockedTabs } = useStore();
+  const list = clientTabs(db.tasks.some((t) => t.clientId === client.id));
   const [blocked, setBlocked] = useState(() => new Set(client.blockedTabs ?? []));
   const toggle = (href: string) =>
     setBlocked((b) => {
@@ -34,7 +36,7 @@ function Form({ client, onClose }: { client: Client; onClose: () => void }) {
       else n.add(href);
       return n;
     });
-  const open = CLIENT_TABS.filter((t) => !blocked.has(t.href)).length;
+  const open = list.filter((t) => !blocked.has(t.href)).length;
 
   return (
     <form
@@ -42,7 +44,7 @@ function Form({ client, onClose }: { client: Client; onClose: () => void }) {
         e.preventDefault();
         try {
           setBlockedTabs(client.id, [...blocked]);
-          toast.success(`${client.name} agora vê ${open + 1} de ${CLIENT_TABS.length + 1} abas.`);
+          toast.success(`${client.name} agora vê ${open + 1} de ${list.length + 1} abas.`);
           onClose();
         } catch (err) {
           toast.error(err instanceof Error ? err.message : "Não foi possível salvar.");
@@ -56,7 +58,7 @@ function Form({ client, onClose }: { client: Client; onClose: () => void }) {
         <Button type="button" size="sm" variant="plain" onClick={() => setBlocked(new Set())}>
           Liberar todas
         </Button>
-        <Button type="button" size="sm" variant="plain" onClick={() => setBlocked(new Set(CLIENT_TABS.map((t) => t.href)))}>
+        <Button type="button" size="sm" variant="plain" onClick={() => setBlocked(new Set(list.map((t) => t.href)))}>
           Bloquear todas
         </Button>
       </div>
@@ -66,7 +68,7 @@ function Form({ client, onClose }: { client: Client; onClose: () => void }) {
           <span className="flex-1">Início</span>
           <span className="text-[12px] text-label-3">sempre liberado</span>
         </li>
-        {CLIENT_TABS.map((t) => {
+        {list.map((t) => {
           const on = !blocked.has(t.href);
           const Icon = t.icon;
           return (
@@ -95,7 +97,7 @@ function Form({ client, onClose }: { client: Client; onClose: () => void }) {
 
       <div className="mt-5 flex items-center justify-between gap-2">
         <span className="text-[13px] text-label-2">
-          {open + 1} de {CLIENT_TABS.length + 1} liberadas
+          {open + 1} de {list.length + 1} liberadas
         </span>
         <span className="flex gap-2">
           <Button type="button" variant="plain" onClick={onClose}>

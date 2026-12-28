@@ -28,9 +28,11 @@ export type Perm =
   | "requests.manage" // mudar a situação dos pedidos
   | "access.manage" // criar, bloquear e liberar acessos
   | "ideas.create" // sugerir ideias e guardar referências
+  | "tasks.check" // marcar tarefa como feita
   | "ideas.manage"; // levar para a Produção, arquivar, apagar de qualquer um
 
 const ALL: Perm[] = [
+  "tasks.check",
   "ideas.create",
   "ideas.manage",
   "access.manage",
@@ -67,6 +69,7 @@ export const ROLE_PERMS: Record<Role, ReadonlySet<Perm>> = {
     "watermark.config",
     "reports.download",
     "requests.create",
+    "tasks.check",
     "ideas.create",
   ]),
 };

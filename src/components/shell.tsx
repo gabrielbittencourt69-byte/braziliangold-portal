@@ -12,8 +12,8 @@ import { cn, USERNAME_DOMAIN } from "@/lib/utils";
 import { Logotype } from "@/components/logotype";
 import { ClientForm } from "@/components/client-form";
 import { ALWAYS_OPEN, NAV, TAB_BAR, tabBlocked, type NavItem } from "@/lib/nav";
-import { useStore } from "@/lib/store";
-import { relative } from "@/lib/dates";
+import { useNow, useStore } from "@/lib/store";
+import { addDays, relative, ymd } from "@/lib/dates";
 import { Avatar, Empty, IconButton, Modal } from "./kit";
 import type { Client } from "@/lib/types";
 
@@ -63,6 +63,15 @@ function usePending() {
 function useNewRequests() {
   const { db, client } = useStore();
   return db.requests.filter((r) => r.clientId === client?.id && r.status === "novo").length;
+}
+
+/** Tarefas do cliente atual: se existem e quantas pedem atenção (atrasadas ou para os próximos 7 dias). */
+function useTasks() {
+  const { db, client } = useStore();
+  const now = useNow(60_000);
+  const tasks = db.tasks.filter((t) => t.clientId === client?.id);
+  const limit = ymd(addDays(new Date(now), 7));
+  return { hasTasks: tasks.length > 0, dueTasks: tasks.filter((t) => !t.doneAt && t.due <= limit).length };
 }
 
 /** Página mestre do administrador (todos os clientes). */
@@ -311,6 +320,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const pending = usePending();
   const newRequests = useNewRequests();
+  const { hasTasks, dueTasks } = useTasks();
   const [more, setMore] = useState(false);
 
   useEffect(() => {
@@ -334,12 +344,12 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isAgency = me.role === "agency";
   // Mesmo menu para os dois lados, com o nome de cada lado (Pedido no cliente, Pedidos na agência).
   const nav = NAV.map((i) => (isAgency && i.agencyLabel ? { ...i, label: i.agencyLabel } : i));
-  const countFor = (i: NavItem) => (i.badge === "approvals" ? pending : i.badge === "requests" && isAgency ? newRequests : 0);
+  const countFor = (i: NavItem) => (i.badge === "approvals" ? pending : i.badge === "tasks" ? dueTasks : i.badge === "requests" && isAgency ? newRequests : 0);
   // Abas que a agência ainda não liberou para este cliente: somem do menu do cliente;
   // a agência continua vendo tudo, com um cadeado nas bloqueadas.
   const blocked = client.blockedTabs ?? [];
   const isLocked = (href: string) => tabBlocked(blocked, href);
-  const items = nav.filter((i) => (isAgency ? true : !i.agencyOnly && !isLocked(i.href)));
+  const items = nav.filter((i) => (i.needsTasks && !hasTasks ? false : isAgency ? true : !i.agencyOnly && !isLocked(i.href)));
   const main = items.filter((i) => !i.agencyOnly && !i.phase);
   const soon = items.filter((i) => !i.agencyOnly && i.phase);
   const agency = items.filter((i) => i.agencyOnly);

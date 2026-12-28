@@ -1,3 +1,4 @@
+import { ROTEIROS_2027 } from "./roteiros-2027";
 import { frameArt, jewelArt, type ArtBg, type ArtPiece, type FrameStyle } from "./art";
 import { DAY, HOUR, addDays, startOfDay, ymd } from "./dates";
 import type {
@@ -16,7 +17,7 @@ import type {
   Product,
 } from "./types";
 
-export const DB_VERSION = 12;
+export const DB_VERSION = 13;
 
 /**
  * Contas de demonstração (somente para o protótipo local).
@@ -420,5 +421,6 @@ export function buildSeed(): Db {
       { id: "id-4", clientId: BG, kind: "ideia", title: "Dia dos Namorados: gravação de iniciais", note: "Promoção de gravação grátis nas alianças.", status: "arquivada", createdAt: inHours(-160), createdBy: "u-rafael" },
     ],
     creations: [],
+    tasks: ROTEIROS_2027.map((t, i) => ({ ...t, id: `tk-${i + 1}`, clientId: BG })),
   };
 }

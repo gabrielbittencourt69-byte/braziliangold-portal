@@ -10,6 +10,7 @@ import {
   House,
   Images,
   KeyRound,
+  ListChecks,
   LayoutGrid,
   Lightbulb,
   Package,
@@ -31,13 +32,16 @@ export interface NavItem {
   /** Fase em que a tela fica pronta (2 e 3 aparecem como "em breve"). */
   phase?: 2 | 3;
   agencyOnly?: boolean;
-  badge?: "approvals" | "requests";
+  badge?: "approvals" | "requests" | "tasks";
+  /** Só aparece para clientes que têm tarefas cadastradas. */
+  needsTasks?: boolean;
 }
 
 export const NAV: NavItem[] = [
   { href: "/inicio", label: "Início", icon: House },
   { href: "/calendario", label: "Calendário", icon: CalendarDays },
   { href: "/aprovacoes", label: "Aprovações", icon: CheckCircle2, badge: "approvals" },
+  { href: "/tarefas", label: "Tarefas", icon: ListChecks, badge: "tasks", needsTasks: true },
   { href: "/criativos", label: "Criativos", icon: Images },
   { href: "/catalogo", label: "Catálogo", icon: Package },
   { href: "/moldura", label: "Moldura", icon: Frame },
@@ -59,7 +63,9 @@ export const NAV: NavItem[] = [
 export const ALWAYS_OPEN = "/inicio";
 
 /** Abas do cliente que a agência pode liberar ou bloquear. */
-export const CLIENT_TABS = NAV.filter((i) => !i.agencyOnly && i.href !== ALWAYS_OPEN);
+export function clientTabs(hasTasks: boolean) {
+  return NAV.filter((i) => !i.agencyOnly && i.href !== ALWAYS_OPEN && (hasTasks || !i.needsTasks));
+}
 
 /** Aba (ou subpágina dela, ex.: /aprovacoes/p3) bloqueada para este cliente? */
 export function tabBlocked(blocked: string[] | undefined, pathname: string) {

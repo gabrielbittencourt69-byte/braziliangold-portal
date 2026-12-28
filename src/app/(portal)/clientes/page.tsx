@@ -62,7 +62,7 @@ function Clientes() {
             const d = deliveries(posts, c, new Date(now));
             const health = late > 0 ? { label: "Atenção", color: "var(--st-ajuste)" } : ajustes > 1 || pending.length > 5 ? { label: "Acompanhar", color: "var(--st-aguardando)" } : { label: "Em dia", color: "var(--st-aprovado)" };
             const iframe = imageFrameStatus(c, monthCount(db.creations, c.id));
-            const tabs = tabsStatus(c);
+            const tabs = tabsStatus(c, db.tasks.some((t) => t.clientId === c.id));
             const enter = () => {
               switchClient(c.id);
               router.push("/inicio");

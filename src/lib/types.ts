@@ -248,7 +248,32 @@ export type NotificationType =
   | "catalogo"
   | "pedido"
   | "ideia"
-  | "imageframe";
+  | "imageframe"
+  | "tarefa";
+
+/** Tarefas: vídeo que o cliente grava seguindo o roteiro da agência e marca quando fizer. */
+export interface ClientTask {
+  id: string;
+  clientId: string;
+  title: string;
+  /** Gravar até (YYYY-MM-DD). */
+  due: string;
+  /** Publicação sugerida (YYYY-MM-DD). */
+  publish?: string;
+  script: {
+    month: string;
+    occasion: string;
+    /** As três partes: pergunte, mostre, finalize. */
+    steps: { say: string; do: string }[];
+    /** Convite do final: "Link na bio", "Envie", "Marque"... */
+    cta: string;
+    prep: string;
+    screenText: string;
+    bioLink: string;
+  };
+  doneAt?: string;
+  doneBy?: string;
+}
 
 /** Ideias e Referências: pauta sugerida ou inspiração guardada. */
 export type IdeaKind = "ideia" | "referencia";
@@ -336,6 +361,7 @@ export interface Db {
   requests: ArtRequest[];
   ideas: Idea[];
   creations: Creation[];
+  tasks: ClientTask[];
 }
 
 export interface Session {

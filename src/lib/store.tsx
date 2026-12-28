@@ -146,6 +146,8 @@ interface Ctx {
   setImageFrame: (clientId: string, opts: { enabled: boolean; limit: number }) => void;
   /** Agência: quais abas do portal ficam bloqueadas para o cliente. */
   setBlockedTabs: (clientId: string, tabs: string[]) => void;
+  /** Tarefas: marca ou desmarca um vídeo como gravado; a agência é avisada quando o cliente marca. */
+  checkTask: (id: string, done: boolean) => void;
   /** Agência: devolve para a fila um pedido que falhou ou travou. */
   retryCreation: (id: string) => void;
   /** Quem enviou apaga a própria imagem; a agência apaga qualquer uma. */
@@ -943,6 +945,26 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     [guard, commit]
   );
 
+  const checkTask: Ctx["checkTask"] = useCallback(
+    (id, done) => {
+      const t = dbRef.current?.tasks.find((x) => x.id === id);
+      if (!t || !me || done === !!t.doneAt) return;
+      guard("tasks.check", t.clientId);
+      commit(
+        (d) => {
+          const next = {
+            ...d,
+            tasks: d.tasks.map((x) => (x.id === id ? { ...x, doneAt: done ? new Date().toISOString() : undefined, doneBy: done ? me.id : undefined } : x)),
+          };
+          if (!done || me.role === "agency") return next;
+          return notify(next, t.clientId, "agency", "tarefa", "Vídeo gravado", `${me.name} marcou como feito: ${t.title}.`, "/tarefas");
+        },
+        { skip: ["tasks", "notifications"], rpc: (sb) => sb.rpc("task_check", { p_id: id, p_done: done }) }
+      );
+    },
+    [guard, me, commit]
+  );
+
   const retryCreation: Ctx["retryCreation"] = useCallback(
     (id) => {
       const c = dbRef.current?.creations.find((x) => x.id === id);
@@ -1181,6 +1203,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         requestCreation,
         setImageFrame,
         setBlockedTabs,
+        checkTask,
         retryCreation,
         removeCreation,
         refresh: reload,
