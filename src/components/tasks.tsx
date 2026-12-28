@@ -20,17 +20,6 @@ const monthNo = (month: string) => {
   return i < 0 ? null : String(i + 1).padStart(2, "0");
 };
 
-/** Símbolo do mês (coração, cruz, árvore...), o mesmo do PDF dos roteiros. */
-function MonthIcon({ month, className }: { month: string; className?: string }) {
-  const n = monthNo(month);
-  if (!n) return null;
-  return (
-    <span className={cn("grid shrink-0 place-items-center rounded-xl bg-[#3a3631]", className)}>
-      <Image src={`/roteiro/icone-${n}.svg`} alt="" width={121} height={121} unoptimized className="size-[86%]" />
-    </span>
-  );
-}
-
 /** Quadro em forma de celular que mostra como fica cada parte do vídeo. */
 function Frame({ part, month, cta = "Link na bio", className }: { part: number; month: string; cta?: string; className?: string }) {
   const src = part === 0 ? "pergunte" : part === 2 ? "finalize" : `mostre-${monthNo(month) ?? "01"}`;
@@ -130,7 +119,6 @@ export function TaskItem({ task, defaultOpen = false }: { task: ClientTask; defa
       <div className="flex items-center gap-2 py-4">
         <TaskCheck task={task} />
         <button type="button" aria-expanded={open} aria-controls={panel} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 items-center gap-3 py-1 text-left">
-          <MonthIcon month={s.month} className={cn("size-14 sm:size-[72px]", done && "opacity-50")} />
           <span className="min-w-0 flex-1">
             <span className={cn("block text-[26px] leading-none font-semibold tracking-[-0.035em] sm:text-[32px]", done && "text-label-2")}>{s.month}</span>
             <span className={cn("mt-1.5 block text-[15px] leading-snug font-medium sm:text-[16px]", done && "text-label-2 line-through decoration-1")}>{task.title}</span>
@@ -196,7 +184,6 @@ export function NextTask({ className }: { className?: string }) {
       <div className="flex items-center gap-2 py-3">
         <TaskCheck task={next} />
         <Link href="/tarefas" className="flex min-w-0 flex-1 items-center gap-3 py-1">
-          <MonthIcon month={next.script.month} className="size-14" />
           <span className="min-w-0 flex-1">
             <span className="block text-[24px] leading-none font-semibold tracking-[-0.03em]">{next.script.month}</span>
             <span className="mt-1 block text-[15px] font-medium">{next.title}</span>
