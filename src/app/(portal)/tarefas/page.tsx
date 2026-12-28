@@ -3,7 +3,7 @@
 import { ListChecks } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { Empty, Group, PageHeader } from "@/components/kit";
-import { TaskItem, useClientTasks } from "@/components/tasks";
+import { Storyboard, TaskItem, useClientTasks } from "@/components/tasks";
 
 const BEFORE = ["Limpe a lente do celular.", "Fique de frente para uma janela.", "Deixe o celular em pé, na altura dos olhos.", "Desligue a TV, a música e o ventilador."];
 const TALKING = ["Fale como fala com uma cliente na loja.", "Não precisa decorar. Troque palavras se quiser.", "Grave cada parte duas vezes.", "Espere dois segundos antes e depois de falar."];
@@ -63,9 +63,19 @@ export default function TarefasPage() {
       <section className="mt-14">
         <h2 className="text-[22px] font-medium tracking-[-0.025em]">Como gravar</h2>
         <p className="mt-2 max-w-[60ch] text-[15px] text-label-2">
-          Todo vídeo tem três partes: pergunte, mostre e finalize. Grave uma parte de cada vez. Se errar, respire e repita só aquela frase. A edição junta tudo.
+          Todo vídeo tem três partes. Grave uma parte de cada vez. Se errar, respire e repita só aquela frase. A edição junta tudo.
         </p>
-        <div className="mt-6 grid gap-8 sm:grid-cols-2">
+        <div className="mt-7">
+          <Storyboard
+            month="Junho"
+            steps={[
+              { title: "Olhe para a câmera e diga a primeira frase." },
+              { title: "Traga a peça para perto e fale dela." },
+              { title: "Diga o próximo passo. Quase sempre é o link da bio." },
+            ]}
+          />
+        </div>
+        <div className="mt-10 grid gap-8 sm:grid-cols-2">
           <Tips title="Antes de gravar" items={BEFORE} />
           <Tips title="Na hora de falar" items={TALKING} />
         </div>
